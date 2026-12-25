@@ -12,8 +12,10 @@ import org.volunteers.scheduler.service.SchedulerService;
 
 @org.springframework.stereotype.Component
 public class DepartmentPageModel extends PageModelSupport {
-    public DepartmentPageModel(SchedulerService service, org.volunteers.scheduler.service.PhoneAccess access) {
+    private final org.volunteers.scheduler.repository.Volunteers volunteers;
+    public DepartmentPageModel(SchedulerService service, org.volunteers.scheduler.service.PhoneAccess access, org.volunteers.scheduler.repository.Volunteers volunteers) {
         super(service, access);
+        this.volunteers = volunteers;
     }
     String departments(long eventId, Long edit,
                        Long view, boolean create,
@@ -25,10 +27,18 @@ public class DepartmentPageModel extends PageModelSupport {
         var departmentPage = result.page();
         model.addAttribute("listPage", departmentPage);
         model.addAttribute("departments", departmentPage.getContent());
+        var candidates = create || edit != null || model.containsAttribute("error") ? volunteers.findByEventIdOrderByNameAscIdAsc(eventId) : List.<Volunteer>of();
+        model.addAttribute("leadershipCandidates", candidates);
         Map<String, String> defaults = new HashMap<>();
         if (edit != null) {
             Department d = snapshotDepartment(data, edit);
             defaults.putAll(Map.of("name", d.getName(), "description", d.getDescription()));
+            int assistant = 0;
+            for (Volunteer candidate : candidates) {
+                var role = candidate.getDepartmentRoles().entrySet().stream().filter(entry -> entry.getKey().getId().equals(edit)).map(Map.Entry::getValue).findFirst().orElse(null);
+                if (role == Volunteer.Role.OVERSEER) defaults.put("overseerId", candidate.getId().toString());
+                if (role == Volunteer.Role.ASSISTANT_OVERSEER) defaults.put("assistant" + (++assistant) + "Id", candidate.getId().toString());
+            }
         }
         Map<Long, Map<String, Object>> departmentDetails = new HashMap<>();
         Map<Long, List<SchedulerService.ShiftRow>> departmentSchedules = new HashMap<>();

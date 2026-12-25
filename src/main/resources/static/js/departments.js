@@ -4,6 +4,22 @@
     SchedulerDialogs.open(dialog, opener);
   };
   function initializeDepartments() {
+    const leaders = [...document.querySelectorAll('[data-department-leader]')];
+    function updateChoices() {
+      const assigned = new Set(leaders.map(field => field.value).filter(Boolean));
+      for (const field of leaders) {
+        for (const option of field.options) {
+          option.disabled = option.value !== field.value && assigned.has(option.value);
+        }
+      }
+    }
+    for (const field of leaders) {
+      if (field.dataset.ready) continue;
+      field.dataset.ready = 'true';
+      field.addEventListener('change', updateChoices);
+    }
+    updateChoices();
+
     document.querySelectorAll('[data-department-card]').forEach(card => {
       if (card.dataset.ready) return;
       card.dataset.ready = 'true';

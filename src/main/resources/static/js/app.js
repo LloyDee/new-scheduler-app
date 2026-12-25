@@ -163,6 +163,9 @@ document.addEventListener("submit", (event) => {
   if (message && !window.confirm(message)) event.preventDefault();
 });
 document.addEventListener("click", (event) => {
+  const eventPicker = document.querySelector(".event-picker[open]");
+  if (eventPicker && !eventPicker.contains(event.target)) eventPicker.open = false;
+
   if (event.target.closest("[data-print]")) window.print();
 });
 

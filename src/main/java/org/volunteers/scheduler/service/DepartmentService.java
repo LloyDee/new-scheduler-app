@@ -34,6 +34,23 @@ public class DepartmentService {
         String name = required(input, "name", 160), description = optional(input, "description", 2000);
         Department d = id == null ? new Department() : schedulerQueries.department(eventId, id);
         d.setEvent(e); d.setName(name); d.setDescription(description);
+        if ("true".equals(input.get("leadershipSubmitted"))) {
+            var members = volunteers.findByEventIdOrderByNameAscIdAsc(eventId);
+            var selected = new java.util.LinkedHashMap<org.volunteers.scheduler.model.Volunteer, org.volunteers.scheduler.model.Volunteer.Role>();
+            for (int slot = 0; slot <= e.assistantOverseerLimit(); slot++) {
+                String field = slot == 0 ? "overseerId" : "assistant" + slot + "Id";
+                String value = input.get(field);
+                if (value == null || value.isBlank()) continue;
+                var member = members.stream().filter(v -> v.getId().toString().equals(value)).findFirst().orElseThrow(() -> new IllegalArgumentException("Choose a volunteer from this event."));
+                require(!selected.containsKey(member), "Choose a different volunteer for each leadership position.");
+                selected.put(member, field.equals("overseerId") ? org.volunteers.scheduler.model.Volunteer.Role.OVERSEER : org.volunteers.scheduler.model.Volunteer.Role.ASSISTANT_OVERSEER);
+            }
+            departments.save(d);
+            for (var member : members) {
+                member.getDepartmentRoles().replaceAll((department, role) -> department.getId().equals(d.getId()) && (role == org.volunteers.scheduler.model.Volunteer.Role.OVERSEER || role == org.volunteers.scheduler.model.Volunteer.Role.ASSISTANT_OVERSEER) ? org.volunteers.scheduler.model.Volunteer.Role.VOLUNTEER : role);
+            }
+            selected.forEach((member, role) -> member.getDepartmentRoles().put(d, role));
+        }
         return departments.save(d);
     }
 

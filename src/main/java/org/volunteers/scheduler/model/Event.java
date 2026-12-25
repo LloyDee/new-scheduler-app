@@ -23,6 +23,7 @@ public class Event {
     @Column(length = 60) private String circuit;
     public Long getId() { return id; }
     public String getName() { return name; }
+    public int assistantOverseerLimit() { return type == Type.REGIONAL_CONVENTION ? 3 : 2; }
     public Type getType() { return type; }
     public String getAssembly() { return assembly; }
     public String getCircuit() { return circuit; }

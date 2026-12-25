@@ -14,7 +14,8 @@ function setup(auto = false) {
   const cardTitle = el();
   const card = el({dataset: {departmentCard: 'dialog'}, querySelector: () => cardTitle});
   const selection = {value: ''};
-  const document = el({getElementById: () => dialog, querySelectorAll: s => s === '.department-menu' ? menus : s === '[data-department-card]' ? [card] : [dialog], querySelector: () => menus[0].toggle});
+  const leaders = ['1', '2', '', ''].map(value => el({value, options: ['', '1', '2', '3'].map(value => ({value}))}));
+  const document = el({getElementById: () => dialog, querySelectorAll: s => s === '[data-department-leader]' ? leaders : s === '.department-menu' ? menus : s === '[data-department-card]' ? [card] : [dialog], querySelector: () => menus[0].toggle});
   for (const menu of menus) {
     for (const node of [menu, menu.toggle]) {
       node.closest = selector => selector === '.department-menu' ? menu : selector === '.department-menu-toggle' && node === menu.toggle ? node : null;
@@ -23,7 +24,7 @@ function setup(auto = false) {
     }
   }
   vm.runInNewContext((readFileSync('src/main/resources/static/js/shared.js','utf8') + '\n' + readFileSync('src/main/resources/static/js/departments.js','utf8')), { SchedulerDialogs, document, window: {getSelection: () => selection.value}});
-  return {document, menus, dialog, title, content, card, cardTitle, selection};
+  return {document, leaders, menus, dialog, title, content, card, cardTitle, selection};
 }
 test('menus open exclusively, dismiss outside and restore focus with Escape', () => {
   const s = setup(); const [a,b] = s.menus;
@@ -71,4 +72,19 @@ test('mobile focus changes leave actions clickable while Tab out dismisses', () 
   menu.fire('keydown', {key: 'Tab'});
   menu.fire('focusout', {relatedTarget: {}});
   assert.equal(menu.items.hidden, true);
+});
+
+test('leadership choices exclude other selections and release replaced or cleared volunteers', () => {
+  const {leaders: [overseer, first, second, third]} = setup();
+  assert.equal(overseer.options[1].disabled, false);
+  assert.equal(first.options[1].disabled, true);
+  assert.equal(overseer.options[2].disabled, true);
+  assert.equal(second.options[0].disabled, false);
+  first.value = '3';
+  first.fire('change');
+  assert.equal(second.options[2].disabled, false);
+  assert.equal(third.options[3].disabled, true);
+  first.value = '';
+  first.fire('change');
+  assert.equal(third.options[3].disabled, false);
 });

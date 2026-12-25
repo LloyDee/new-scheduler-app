@@ -479,6 +479,43 @@ class SchedulerIntegrationTest extends ManagerAccessFixture {
         assertThat(service.saveVolunteer(event.getId(), null, volunteerInput()).getNotes()).isEmpty();
     }
 
+    @Test void departmentEditorRetainsLeadershipWhenRenamed() throws Exception {
+        String key = "departmentRole_" + department.getId();
+        var leader = service.saveVolunteer(event.getId(), volunteer.getId(), volunteerInput(key, "OVERSEER"));
+        var assistant = service.saveVolunteer(event.getId(), null, volunteerInput("name", "Sam", key, "ASSISTANT_OVERSEER"));
+        String path = "/events/" + event.getId() + "/departments";
+        String html = mvc.perform(get(path).param("edit", department.getId().toString()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        var input = new HashMap<String, String>();
+        input.put("name", "Welcome");
+        input.put("leadershipSubmitted", "true");
+        for (String field : java.util.List.of("overseerId", "assistant1Id", "assistant2Id", "assistant3Id")) {
+            String select = html.split("name=\"" + field + "\"", 2)[1].split("</select>", 2)[0];
+            var selected = java.util.regex.Pattern.compile("value=\"(\\d+)\" selected").matcher(select);
+            input.put(field, selected.find() ? selected.group(1) : "");
+        }
+        assertThat(input).containsEntry("overseerId", leader.getId().toString())
+                .containsEntry("assistant1Id", assistant.getId().toString())
+                .containsEntry("assistant2Id", "").containsEntry("assistant3Id", "");
+        service.saveDepartment(event.getId(), department.getId(), input);
+        assertThat(service.volunteer(event.getId(), leader.getId()).getDepartmentRoles().values()).containsExactly(Volunteer.Role.OVERSEER);
+        assertThat(service.volunteer(event.getId(), assistant.getId()).getDepartmentRoles().values()).containsExactly(Volunteer.Role.ASSISTANT_OVERSEER);
+    }
+
+    @Test void departmentEditorShowsThirdAssistantOnlyForConventions() throws Exception {
+        Event assembly = event("Assembly", "CIRCUIT_ASSEMBLY");
+        Department team = service.saveDepartment(assembly.getId(), null, Map.of("name", "Parking"));
+        mvc.perform(get("/events/" + assembly.getId() + "/departments?edit=" + team.getId()))
+                .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"assistant2Id\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("assistant3Id"))));
+        service.saveDepartment(event.getId(), department.getId(), Map.of("name", "Attendants",
+                "leadershipSubmitted", "true", "assistant3Id", volunteer.getId().toString()));
+        assertThat(service.volunteer(event.getId(), volunteer.getId()).getDepartmentRoles().values())
+                .containsExactly(Volunteer.Role.ASSISTANT_OVERSEER);
+        mvc.perform(get("/events/" + event.getId() + "/departments?edit=" + department.getId()))
+                .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"assistant3Id\"")));
+    }
+
     @Test void leadershipLimitsApplyToCreationAndEditingPerDepartment() {
         String key = "departmentRole_" + department.getId();
         service.saveVolunteer(event.getId(), volunteer.getId(), volunteerInput(key, "OVERSEER"));
@@ -487,10 +524,11 @@ class SchedulerIntegrationTest extends ManagerAccessFixture {
                 .hasMessageContaining("at most 1 Overseer");
         service.saveVolunteer(event.getId(), null, volunteerInput(key, "ASSISTANT_OVERSEER"));
         service.saveVolunteer(event.getId(), null, volunteerInput(key, "ASSISTANT_OVERSEER"));
+        service.saveVolunteer(event.getId(), null, volunteerInput(key, "ASSISTANT_OVERSEER"));
         assertThatThrownBy(() -> service.saveVolunteer(event.getId(), null, volunteerInput(key, "ASSISTANT_OVERSEER")))
-                .hasMessageContaining("at most 2 Assistant Overseers");
+                .hasMessageContaining("at most 3 Assistant Overseers");
         assertThatThrownBy(() -> service.saveVolunteer(event.getId(), volunteer.getId(), volunteerInput(key, "ASSISTANT_OVERSEER")))
-                .hasMessageContaining("at most 2 Assistant Overseers");
+                .hasMessageContaining("at most 3 Assistant Overseers");
         assertThat(service.volunteer(event.getId(), volunteer.getId()).getDepartmentRoles().values()).containsExactly(Volunteer.Role.OVERSEER);
         Department other = service.saveDepartment(event.getId(), null, Map.of("name", "Parking"));
         service.saveVolunteer(event.getId(), null, volunteerInput("departmentRole_" + other.getId(), "OVERSEER"));

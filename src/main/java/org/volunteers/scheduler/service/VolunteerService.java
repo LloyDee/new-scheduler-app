@@ -116,7 +116,7 @@ public class VolunteerService {
         require(!noDepartment || departmentRoles.isEmpty(), "No Department Yet cannot be combined with department roles.");
         for (var membership : departmentRoles.entrySet()) {
             Volunteer.Role role = membership.getValue();
-            int limit = role == Volunteer.Role.OVERSEER ? 1 : role == Volunteer.Role.ASSISTANT_OVERSEER ? 2 : Integer.MAX_VALUE;
+            int limit = role == Volunteer.Role.OVERSEER ? 1 : role == Volunteer.Role.ASSISTANT_OVERSEER ? e.assistantOverseerLimit() : Integer.MAX_VALUE;
             long count = existing.stream().filter(other -> !Objects.equals(other.getId(), id))
                     .filter(other -> other.getDepartmentRoles().entrySet().stream().anyMatch(entry ->
                             entry.getKey().getId().equals(membership.getKey().getId()) && entry.getValue() == role)).count();
