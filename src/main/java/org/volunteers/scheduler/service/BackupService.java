@@ -27,8 +27,8 @@ public class BackupService {
     }
     public record Backup(long eventId, String token, Map<String, byte[]> files, Map<String, Integer> counts) implements java.io.Serializable {}
     private static final Map<String, List<String>> HEADERS = Map.of(
-        "departments", List.of("id", "name", "description"),
-        "volunteers", List.of("id", "name", "phone", "email", "congregation", "notes", "privilege", "departmentRoles", "eventAdministrator", "participationEnded"),
+        "departments", List.of("id", "name", "description", "chartOverseer", "chartAssistants"),
+        "volunteers", List.of("id", "name", "phone", "email", "congregation", "notes", "privilege", "departmentRoles", "eventAdministrator", "participationEnded", "committee", "chartPositions"),
         "shifts", List.of("id", "departmentId", "name", "date", "startTime", "endTime", "requiredCount", "notes", "volunteerIds"));
     public static boolean supports(String type) {
         return HEADERS.containsKey(type);
@@ -39,11 +39,19 @@ public class BackupService {
         String token = UUID.randomUUID().toString();
         Map<String, List<List<String>>> rows = new HashMap<>();
         HEADERS.keySet().forEach(k -> rows.put(k, new ArrayList<>()));
-        for (Department d : data.departments()) rows.get("departments").add(values(d.getId(), d.getName(), d.getDescription()));
-        for (Volunteer v : volunteers.findByEventIdOrderByNameAscIdAsc(eventId)) {
+        boolean overrides = data.departments().stream().anyMatch(Department::hasChartOverrides);
+        var people = volunteers.findByEventIdOrderByNameAscIdAsc(eventId);
+        var ids = new HashSet<String>();
+        people.forEach(v -> ids.add(v.getId().toString()));
+        for (Department d : data.departments()) {
+            var row = values(d.getId(), d.getName(), d.getDescription(),
+                    exportOverride(d.getChartOverseer(), ids), exportOverride(d.getChartAssistants(), ids));
+            rows.get("departments").add(overrides ? row : row.subList(0, 3));
+        }
+        for (Volunteer v : people) {
             Map<String, String> roles = new TreeMap<>();
             v.getDepartmentRoles().forEach((d, r) -> roles.put(d.getId().toString(), r.name()));
-            rows.get("volunteers").add(values(v.getId(), v.getName(), v.getPhone(), v.getEmail(), v.getCongregation(), v.getNotes(), v.getPrivilege(), encode(roles), v.isEventAdministrator(), v.isParticipationEnded()));
+            rows.get("volunteers").add(values(v.getId(), v.getName(), v.getPhone(), v.getEmail(), v.getCongregation(), v.getNotes(), v.getPrivilege(), encode(roles), v.isEventAdministrator(), v.isParticipationEnded(), v.isCommittee(), encode(v.getChartPositions())));
         }
         for (var r : data.rows()) {
             Shift s = r.shift();
@@ -53,7 +61,8 @@ public class BackupService {
         Map<String, byte[]> files = new HashMap<>(); Map<String, Integer> counts = new HashMap<>();
         rows.forEach((type, records) -> {
             StringBuilder out = new StringBuilder("\ufeff");
-            line(out, List.of("scheduler-backup", "3", token, type)); line(out, HEADERS.get(type));
+            line(out, List.of("scheduler-backup", overrides ? "6" : "5", token, type));
+            line(out, headers(type, overrides ? 6 : 5));
             records.forEach(row -> line(out, row));
             files.put(type, out.toString().getBytes(StandardCharsets.UTF_8)); counts.put(type, records.size());
         });
@@ -110,20 +119,24 @@ public class BackupService {
                 if (bytes == null || bytes.length == 0) throw new IllegalArgumentException("File is required.");
                 var rows = parse(bytes);
                 if (rows.size() < 2 || rows.getFirst().size() != 4 || !rows.getFirst().get(0).equals("scheduler-backup")
-                    || !Set.of("1", "2", "3").contains(rows.getFirst().get(1)) || !rows.getFirst().get(3).equals(type))
+                    || !Set.of("1", "2", "3", "4", "5", "6").contains(rows.getFirst().get(1)) || !rows.getFirst().get(3).equals(type))
                     throw new IllegalArgumentException("Unsupported backup format or wrong file category.");
-                boolean legacy = rows.get(0).get(1).equals("1");
-                boolean old = !rows.get(0).get(1).equals("3");
-                List<String> expected = old && type.equals("volunteers") ? HEADERS.get(type).subList(0, legacy ? 8 : 9) : HEADERS.get(type);
+                int version = Integer.parseInt(rows.getFirst().get(1));
+                List<String> expected = headers(type, version);
                 if (!rows.get(1).equals(expected)) throw new IllegalArgumentException("Unsupported backup columns.");
-                if (legacy && type.equals("volunteers")) {
-                    for (int i = 2; i < rows.size(); i++) {
-                        if (rows.get(i).size() != 8) throw new IllegalArgumentException("Wrong column count.");
-                        rows.get(i).add("false");
+                if (type.equals("departments") && version < 6) {
+                    for (var row : rows.subList(2, rows.size())) {
+                        if (row.size() != 3) throw new IllegalArgumentException("Wrong column count.");
+                        row.addAll(List.of("default", "default"));
                     }
                 }
-                if (old && type.equals("volunteers")) {
-                    for (int i = 2; i < rows.size(); i++) rows.get(i).add("false");
+                if (type.equals("volunteers")) {
+                    for (int i = 2; i < rows.size(); i++) {
+                        var row = rows.get(i);
+                        if (row.size() != expected.size()) throw new IllegalArgumentException("Wrong column count.");
+                        while (row.size() < 11) row.add("false");
+                        if (row.size() == 11) row.add("[]");
+                    }
                 }
                 UUID.fromString(rows.get(0).get(2));
                 if (token != null && !token.equals(rows.getFirst().get(2))) throw new IllegalArgumentException("Files must belong to the same backup snapshot.");
@@ -136,6 +149,7 @@ public class BackupService {
         validateRows("departments", tables, r -> {
             Department d = new Department(); d.setEvent(event); d.setName(field(r.get(1), 160, true)); d.setDescription(field(r.get(2), 2000, false)); put(ds, r.get(0), d);
         });
+        var occupied = EnumSet.noneOf(ChartPosition.class);
         validateRows("volunteers", tables, r -> {
             Volunteer v = new Volunteer(); v.setEvent(event); v.setName(field(r.get(1), 160, true)); v.setPhone(field(r.get(2), 60, false));
             ownerIdentity.requireVolunteerPhone(v.getPhone());
@@ -153,7 +167,22 @@ public class BackupService {
                 if (value == Volunteer.Role.ADMIN) { v.setEventAdministrator(true); value = Volunteer.Role.VOLUNTEER; }
                 v.getDepartmentRoles().put(reference(ds, role.getKey()), value);
             }
-            if (v.isEventAdministrator() && PhoneAccess.normalize(v.getPhone()).isEmpty()) throw new IllegalArgumentException("Administrators need a valid phone number.");
+            if (!Set.of("true", "false").contains(r.get(10))) throw new IllegalArgumentException("Invalid Convention Committee flag.");
+            v.setCommittee(Boolean.parseBoolean(r.get(10)));
+            if (v.isCommittee() && (v.isEventAdministrator() || event.getType() != Event.Type.REGIONAL_CONVENTION))
+                throw new IllegalArgumentException("Convention Committee requires a Regional Convention and cannot be combined with Event Administrator.");
+            if (v.isEventLeader() && PhoneAccess.normalize(v.getPhone()).isEmpty()) throw new IllegalArgumentException("Administrators and Convention Committee members need a valid phone number.");
+            Set<String> names = json.readValue(r.get(11), new TypeReference<Set<String>>() {});
+            names.remove("SAFETY_ASSISTANT");
+            var positions = EnumSet.noneOf(ChartPosition.class);
+            for (String name : names) positions.add(ChartPosition.valueOf(name));
+            for (var position : positions) {
+                if (event.getType() != Event.Type.REGIONAL_CONVENTION || v.isParticipationEnded()
+                        || (position.group == ChartPosition.Group.COMMITTEE && !v.isCommittee())
+                        || (!position.multiple() && !occupied.add(position)))
+                    throw new IllegalArgumentException("Invalid chart position: " + position.label);
+            }
+            v.setChartPositions(positions);
             put(vs, r.getFirst(), v);
         });
         validateRows("shifts", tables, r -> {
@@ -174,7 +203,15 @@ public class BackupService {
         shifts.deleteAll(shifts.findByDepartmentEventIdOrderByDateAscStartTimeAscIdAsc(eventId)); shifts.flush();
         volunteers.deleteAll(volunteers.findByEventIdOrderByNameAscIdAsc(eventId)); volunteers.flush();
         departments.deleteAll(departments.findByEventIdOrderByNameAscIdAsc(eventId)); departments.flush();
-        departments.saveAllAndFlush(ds.values()); volunteers.saveAllAndFlush(vs.values()); shifts.saveAllAndFlush(ss.values()); assignments.saveAllAndFlush(restoredAssignments);
+        departments.saveAllAndFlush(ds.values()); volunteers.saveAllAndFlush(vs.values());
+        validateRows("departments", tables, r -> {
+            var dept = reference(ds, r.getFirst());
+            dept.setChartOverseer(restoreOverride(r.get(3), vs, false));
+            dept.setChartAssistants(restoreOverride(r.get(4), vs, true));
+            if (dept.hasChartOverrides() && event.getType() != Event.Type.REGIONAL_CONVENTION)
+                throw new IllegalArgumentException("Department overrides require a Regional Convention.");
+        });
+        shifts.saveAllAndFlush(ss.values()); assignments.saveAllAndFlush(restoredAssignments);
         return Map.of("departments", ds.size(), "volunteers", vs.size(), "shifts", ss.size(), "assignments", restoredAssignments.size());
     }
     private interface RowReader { void read(List<String> row) throws Exception; }
@@ -194,6 +231,27 @@ public class BackupService {
     private static <T> void put(Map<String, T> map, String id, T value) {
         if (!id.matches("[1-9][0-9]*") || map.putIfAbsent(id, value) != null) throw new IllegalArgumentException("Invalid or duplicate identifier: " + id);
     }
+    private static List<String> headers(String type, int version) {
+        var columns = HEADERS.get(type);
+        if (type.equals("departments") && version < 6) return columns.subList(0, 3);
+        if (type.equals("volunteers")) return columns.subList(0, 7 + Math.min(version, 5));
+        return columns;
+    }
+
+    private static String exportOverride(String selection, Set<String> ids) {
+        if (selection == null) return "default";
+        return Arrays.stream(selection.split(",")).filter(ids::contains).collect(java.util.stream.Collectors.joining(","));
+    }
+
+    private static String restoreOverride(String selection, Map<String, Volunteer> people, boolean multiple) {
+        if (selection.equals("default")) return null;
+        if (selection.isEmpty()) return "";
+        var ids = selection.split(",", -1);
+        if (!multiple && ids.length > 1) throw new IllegalArgumentException("Choose one overseer.");
+        return Arrays.stream(ids).map(id -> reference(people, id).getId().toString())
+                .distinct().collect(java.util.stream.Collectors.joining(","));
+    }
+
     private static <T> T reference(Map<String, T> map, String id) {
         T value = map.get(id); if (value == null) throw new IllegalArgumentException("Unknown reference: " + id); return value;
     }

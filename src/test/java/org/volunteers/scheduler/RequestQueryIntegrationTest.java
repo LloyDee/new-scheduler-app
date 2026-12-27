@@ -67,7 +67,9 @@ class RequestQueryIntegrationTest {
                 base + "/departments?edit=" + department.getId(), base + "/schedule?edit=" + shift.getId())) {
             statistics.clear();
             mvc.perform(get(path).session(session)).andExpect(status().isOk());
-            assertThat(statistics.getPrepareStatementCount()).as(path).isEqualTo(6);
+            // Volunteer forms and department previews reuse the event loaded for the switcher.
+            long expected = path.contains("/volunteers?") || path.contains("/departments?view=") ? 5 : 6;
+            assertThat(statistics.getPrepareStatementCount()).as(path).isEqualTo(expected);
         }
         statistics.clear();
         mvc.perform(post(base + "/select").session(session).with(csrf())).andExpect(status().is3xxRedirection());

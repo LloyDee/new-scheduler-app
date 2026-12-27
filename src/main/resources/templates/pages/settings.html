@@ -42,7 +42,7 @@
             </fieldset>
             <p class="theme-status muted" data-theme-status role="status" aria-live="polite"></p>
         </div>
-        <div class="card settings-card" id="data" th:if="${canManage}">
+        <div class="card settings-card" id="data" th:if="${departmentAccess == null ? canManage : departmentAccess.has('IMPORT')}">
             <h2>Data</h2>
             <p class="muted">Import volunteers in bulk using a CSV or Excel file (.csv, .xls, .xlsx), up to 10 MB.</p>
             <p th:if="${importError}" class="alert warning" role="alert" th:text="${importError}"></p>

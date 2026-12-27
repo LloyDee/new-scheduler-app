@@ -3,4 +3,6 @@
 @import url("layout.css");
 @import url("components.css");
 @import url("features.css");
+@import url("permissions.css");
+@import url("organization.css");
 @import url("print.css");

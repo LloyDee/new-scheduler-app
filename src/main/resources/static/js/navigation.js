@@ -1,6 +1,6 @@
 (() => {
   const supported = url => url.origin === location.origin
-    && /^\/(events(?:\/\d+\/(home|volunteers|departments|schedule|reports|more))?|settings|logs)\/?$/.test(url.pathname);
+    && /^\/(events(?:\/\d+\/(home|volunteers|departments|schedule|reports|more|directory))?|settings|logs)\/?$/.test(url.pathname);
   let pending;
   let sequence = 0;
   let pendingUrl = null;

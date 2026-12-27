@@ -7,7 +7,7 @@
   <body>
     <section>
       <link rel="stylesheet" th:href="@{/css/settings-app.css}" />
-      <div class="page-heading" th:if="${canManage}">
+      <div class="page-heading" th:if="${departmentAccess.has('CREATE_SHIFT')}">
         <a class="button" th:href="${base + '/schedule?create=true'}"
           >+ Create shift</a
           >

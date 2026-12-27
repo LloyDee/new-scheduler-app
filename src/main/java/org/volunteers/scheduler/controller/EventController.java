@@ -32,6 +32,8 @@ public class EventController {
     String events(@RequestParam(required = false) Long edit,
                   @RequestParam(defaultValue = "false") boolean create, @RequestParam(defaultValue = "0") int page,
                   Model model, HttpSession session) {
+        if ((create && !access.canCreateEvent(session)) || (edit != null && !access.departmentAccess(session, edit).has("EDIT_EVENT")))
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
         return eventPageModel.events(edit, create, page, model, session);
     }
 
@@ -46,7 +48,8 @@ public class EventController {
 
     @PostMapping("/events/{id}/select")
     String select(@PathVariable long id, HttpSession session) {
-        queries.event(id); session.setAttribute("activeEvent", id); return "redirect:/events/" + id + "/home";
+        if (access.requestEvent(id) == null) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND);
+        session.setAttribute("activeEvent", id); return "redirect:/events/" + id + "/home";
     }
 
     @PostMapping("/events/{id}/delete")
@@ -59,6 +62,20 @@ public class EventController {
     @GetMapping("/events/{eventId}/home")
     String home(@PathVariable long eventId, Model model, HttpSession session) {
         return eventPageModel.home(eventId, model, session);
+    }
+
+    @GetMapping("/events/{eventId}/directory/permission")
+    String permission(@PathVariable long eventId, Model model, HttpSession session) {
+        return eventPageModel.permission(eventId, model, session);
+    }
+
+    @PostMapping("/events/{eventId}/directory/permission")
+    String savePermissions(@PathVariable long eventId, @RequestParam long revision,
+                           @RequestParam(required = false) java.util.Set<String> enabled,
+                           HttpSession session, RedirectAttributes flash) {
+        access.savePermissions(session, eventId, revision, enabled == null ? java.util.Set.of() : enabled);
+        flash.addFlashAttribute("notice", "Permissions saved for this event.");
+        return "redirect:/events/" + eventId + "/directory/permission";
     }
 
     @GetMapping("/events/{eventId}/more")

@@ -50,7 +50,7 @@ public class DialogController {
     }
     @GetMapping("/events/{eventId}/schedule/{id}/options")
     String options(@PathVariable long eventId, @PathVariable long id, Model model, HttpSession session, HttpServletResponse response) {
-        if (!access.canManage(session, eventId)) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
+        if (!access.departmentAccess(session, eventId).has("ASSIGN")) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
         var data = queries.shiftDetails(eventId, id, true);
         prepare(eventId, model, response);
         var row = data.rows().getFirst();

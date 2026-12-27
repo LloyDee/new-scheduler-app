@@ -18,6 +18,11 @@ abstract class ManagerAccessFixture {
         org.mockito.Mockito.doAnswer(call -> { accessScheduler.deleteVolunteer(call.getArgument(0), call.getArgument(1)); return null; }).when(phoneAccess).deleteManagedVolunteer(anyLong(), anyLong(), any());
         when(phoneAccess.signedIn(any())).thenReturn(true);
         when(phoneAccess.canManage(any(), any())).thenReturn(true);
+        when(phoneAccess.canCreateEvent(any())).thenReturn(true);
+        when(phoneAccess.departmentAccess(any(), anyLong())).thenReturn(
+                org.volunteers.scheduler.service.DepartmentAccess.FULL);
+        when(phoneAccess.scopeFor(any(), any())).thenReturn(org.volunteers.scheduler.service.DepartmentAccess.FULL);
+        when(phoneAccess.requestEvent(anyLong())).thenAnswer(call -> accessScheduler.event(call.getArgument(0)));
         when(phoneAccess.canManageLogsAndNotifications(any(), any())).thenReturn(true);
         when(phoneAccess.canAdminister(any(), any())).thenReturn(true);
         when(phoneAccess.saveManagedVolunteer(anyLong(), any(), any(), any())).thenAnswer(call -> accessScheduler.saveVolunteer(call.getArgument(0), call.getArgument(1), call.getArgument(2)));

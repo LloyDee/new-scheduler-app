@@ -16,6 +16,10 @@
         </div>
       </div>
       <div class="menu-grid">
+        <a class="card menu-card" th:href="${base + (canViewOrganization ? '/directory' : '/directory/permission')}">
+          <h2>Directory</h2>
+          <p>View the organization chart, download a PDF, and review role permissions.</p>
+        </a>
         <a th:if="${canAnnounce}" class="card menu-card" th:href="${base + '/announcements'}"><h2>Announcements</h2><p>Send department instructions and track acknowledgments.</p></a>
         <a class="card menu-card" th:href="@{/settings}"
           ><span class="menu-number">01</span>
@@ -25,7 +29,8 @@
           ><span class="menu-number">02</span>
           <h2>Events <span>↗</span></h2>
           <p>Create, edit, and switch between conventions and assemblies.</p></a
-        ><a class="card menu-card" th:href="${base + '/reports'}"
+        ><a class="card menu-card" th:if="${departmentAccess.has('REPORTS') or departmentAccess.has('BACKUP')}"
+            th:href="${base + (departmentAccess.has('REPORTS') ? '/reports' : '/reports?type=backup')}"
           ><span class="menu-number">03</span>
           <h2>Reports <span>↗</span></h2>
           <p>Print schedules, check coverage, and download assignments.</p></a

@@ -31,7 +31,10 @@ public class SchedulerQueries {
         this.assignments = assignments;
     }
 
-    public Event event(long id) { return events.findById(id).orElseThrow(SchedulerService::notFound); }
+    public Event event(long id) {
+        var cached = RequestEvents.current(id);
+        return cached != null ? cached : events.findById(id).orElseThrow(SchedulerService::notFound);
+    }
 
     public Volunteer volunteer(long eventId, long id) {
         Volunteer v = volunteers.findById(id).orElseThrow(SchedulerService::notFound);
@@ -144,8 +147,8 @@ public class SchedulerQueries {
         var contacts = records.isEmpty() ? java.util.List.<Volunteer>of() : volunteers.findMembers(eventId,
             java.util.List.of(records.getFirst().getDepartment().getId())).stream().filter(v ->
                 v.getDepartmentRoles().get(records.getFirst().getDepartment()) == Volunteer.Role.OVERSEER).toList();
+        var counts = events.homeCounts(eventId);
         return new Home(new Snapshot(event, java.util.List.of(), java.util.List.of(), records, pageAssignments(records)),
-            volunteers.countByEventIdAndParticipationEndedFalse(eventId), departments.countByEventId(eventId),
-            shifts.countByDepartmentEventId(eventId), shifts.countMissing(eventId), contacts);
+            counts.getVolunteers(), counts.getDepartments(), counts.getShifts(), counts.getMissing(), contacts);
     }
 }

@@ -118,9 +118,33 @@ imports and backup restores retain event-specific records; global duplicate reje
 to self-registration. A blank database must be provisioned with an event and a management
 volunteer before use (there is deliberately no public administrator-registration route).
 
-Admin, Overseer, Assistant Overseer and Captain can manage the selected event. Being a
-manager in one event does not grant management access to another. These roles can also
-create events; the creator is added as Admin in an Administration department of the new event. Other roles can only edit their own contact profile; department roles cannot be changed by self-edit. Contact edits are synchronized across their event
+**More → Directory → Organization** shows the selected event's department overseers and assistants.
+Choose **Download PDF** for a landscape copy. The chart and PDF require access to view
+both volunteers and departments. The separate Volunteers page still lists participants.
+
+For Regional Conventions, use **Edit positions** to assign committee officers, assistants,
+accounts auditors, safety coordinators and the chairman team. This requires permission to manage
+event administrators. Only Convention Committee members can fill the three committee officer
+positions. Chart positions do not grant access. Each department follows its roster unless
+you override its overseer or assistants in Edit positions. Clear an override to resume roster
+updates. Additional responsibilities allow multiple selections except Convention Chairman.
+Backups with department overrides use version 6 and restore those selections with the roster.
+
+**More → Directory → Permission** shows the current event's role settings. The App Owner
+always has full access, including when an older event stored owner restrictions.
+Only the owner can override protected event permissions, including who may manage
+permissions. Users granted permission management have the standard event editor limits.
+Global event management and app-wide broadcasts remain exclusive to the owner.
+Changes apply on the next request. If another editor saves first, reload the
+tab before saving again. Settings are stored on the event, outside volunteer CSV backups.
+
+By default App Owners, Event Administrators and Regional Convention Convention Committee members can create events. A non-owner who creates
+an event becomes its administrator without needing a department. Management access is event-specific.
+Overseers and Assistant Overseers can edit or delete departments and change memberships only
+where they hold those roles. Captains can create and edit departments and assign Captain,
+Key Man and Volunteer roles across the event. Captain access grants no department deletion
+or leadership appointments. Permissions from multiple roles combine within the event.
+Other roles can only edit their own contact profile. Department roles cannot be changed by self-edit. Contact edits are synchronized across their event
 records. Notification sending still requires the existing notification unlock in addition
 to an authorized role.
 
@@ -134,15 +158,17 @@ Run `bash gradlew test` with Java 21 and `node --test src/test/js/*.test.cjs`.
 integration tests use `ManagerAccessFixture` to keep their scheduling assertions independent
 of login setup. GitHub Actions runs both suites for pushes and pull requests.
 
-### App Owner and event administrators
+### App Owner, Event Administrator and Convention Committee
 
 `scheduler.app-owner-phone` grants account-wide access independently of department assignments. It defaults to `8135160335`; set `SCHEDULER_APP_OWNER_PHONE` to override it. The app continues to use its existing phone-based login.
 
-App Owners manage all events. Event administrators manage their own event, appoint other administrators, and delete the event. Other organizers retain their existing management access within authorized events, without administrator-management or event-deletion access. Logs and notification management are available only to App Owners, event administrators, Overseers, and Assistant Overseers. Non-owner access follows the selected event; before selection, a qualifying role in any event is sufficient. Notification receiving remains available to every role. Use **Event administrator** in the volunteer editor to transfer responsibility: appoint a replacement before demoting or deleting the last administrator.
+App Owners manage all events. By default, Event Administrators can manage their event, appoint other administrators and delete the event. Assign an event role in **Volunteers → Edit → Event role**. Appoint a replacement Event Administrator before removing the last one.
+
+Regional Conventions also offer **Convention Committee** as an event role. It needs no department and starts with the event's current Event Admin permissions. **Directory → Permission** shows a separate Convention Committee column next to Event Admin. After the first save with this column, the two roles can be configured independently. Convention Committee membership does not replace the last Event Administrator. Reassign Convention Committee members before converting a convention to a Circuit Assembly.
 
 On startup, existing department Admin roles migrate to event administrator permissions, retaining department membership as Volunteer. The standalone App Owner never has volunteer or department membership. Startup removes existing owner volunteer records and their assignments; this cleanup is repeat-safe. Newly created events assign non-owner creators as administrator; owner-created and service-created events may have no event administrator. The last appointed administrator still requires a replacement before removal.
 
-Backups now use version 2 and retain event administrator status. Version 1 backups remain supported, converting legacy department Admin roles. Restores require an App Owner or event administrator and support events without volunteer administrators. Owner phone numbers are rejected in volunteer writes, imports, and restored backups. Owner identity remains visible only in the About contact information and developer credits.
+Version 5 backups preserve chart positions and Convention Committee membership. Versions 1 through 4 remain supported and have no chart positions. Versions 1 through 3 default Convention Committee membership to false. Version 1 department Admin roles convert to event administrators. A backup containing Convention Committee members or convention chart positions can only be restored to a Regional Convention. Owner phone numbers are rejected in volunteer writes, imports, and restored backups.
 
 ### Access query regression checks
 

@@ -47,6 +47,12 @@
       <symbol id="home" viewBox="0 0 24 24">
         <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-8H9v8H4a1 1 0 0 1-1-1Z" />
       </symbol>
+      <symbol id="address-book" viewBox="0 0 24 24">
+        <rect x="5" y="2" width="16" height="20" rx="2" />
+        <path d="M2 7h5M2 12h5M2 17h5" />
+        <circle cx="13.5" cy="9" r="2.5" />
+        <path d="M9.5 17a4 4 0 0 1 8 0" />
+      </symbol>
       <symbol id="people" viewBox="0 0 24 24">
         <circle cx="9" cy="7" r="4" />
         <path
@@ -121,7 +127,7 @@
               <small th:text="${#temporals.format(choice.startDate, 'MMM d, yyyy')}"></small>
             </button>
           </form>
-          <p th:if="${#lists.isEmpty(switcherEvents)}">No events available.</p>
+          <a class="event-picker-option" th:href="@{/events}">All events</a>
         </div>
         </details>
         <div class="user-account-actions">
@@ -165,18 +171,21 @@
         ><svg><use href="#home" /></svg><span>Home</span></a
       >
       <a
+        th:if="${departmentAccess == null or departmentAccess.has('VIEW_PEOPLE')}"
         th:href="${event != null ? '/events/' + event.id + '/volunteers' : '/events'}"
         th:classappend="${tab == 'volunteers' ? 'active' : ''}"
         th:attr="aria-current=${tab == 'volunteers' ? 'page' : null}"
         ><svg><use href="#people" /></svg><span>Volunteers</span></a
       >
       <a
+        th:if="${departmentAccess == null or departmentAccess.has('VIEW_SCHEDULE')}"
         th:href="${event != null ? '/events/' + event.id + '/schedule' : '/events'}"
         th:classappend="${tab == 'schedule' ? 'active' : ''}"
         th:attr="aria-current=${tab == 'schedule' ? 'page' : null}"
         ><svg><use href="#calendar" /></svg><span>Schedule</span></a
       >
       <a
+        th:if="${departmentAccess == null or departmentAccess.has('VIEW_DEPARTMENTS')}"
         th:href="${event != null ? '/events/' + event.id + '/departments' : '/events'}"
         th:classappend="${tab == 'departments' ? 'active' : ''}"
         th:attr="aria-current=${tab == 'departments' ? 'page' : null}"
@@ -192,10 +201,12 @@
         ><svg aria-hidden="true"><use href="#more" /></svg><span>More</span></button
       >
       <div id="more-menu" class="more-menu" hidden>
+        <a th:if="${event != null}" th:href="${'/events/' + event.id + (departmentAccess == null or (departmentAccess.has('VIEW_PEOPLE') and departmentAccess.has('VIEW_DEPARTMENTS')) ? '/directory' : '/directory/permission')}"><svg aria-hidden="true"><use href="#address-book" /></svg><span>Directory</span></a>
         <a th:if="${canAnnounce == true and event != null}" th:href="${'/events/' + event.id + '/announcements'}"><svg aria-hidden="true"><use href="#bell" /></svg><span>Announcements</span></a>
         <a th:href="@{/settings}"><svg aria-hidden="true"><use href="#settings" /></svg><span>Settings</span></a>
         <a th:href="@{/events}"><svg aria-hidden="true"><use href="#calendar" /></svg><span>Events</span></a>
-        <a th:href="${event != null ? '/events/' + event.id + '/reports' : '/events'}"><svg aria-hidden="true"><use href="#reports" /></svg><span>Reports</span></a>
+        <a th:if="${departmentAccess == null or departmentAccess.has('REPORTS') or departmentAccess.has('BACKUP')}"
+           th:href="${event != null ? '/events/' + event.id + (departmentAccess == null or departmentAccess.has('REPORTS') ? '/reports' : '/reports?type=backup') : '/events'}"><svg aria-hidden="true"><use href="#reports" /></svg><span>Reports</span></a>
       </div>
       </div>
     </nav>

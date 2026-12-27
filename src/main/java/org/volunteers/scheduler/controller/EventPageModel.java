@@ -5,10 +5,10 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import org.volunteers.scheduler.service.EventPermission;
 import java.util.Set;
 import org.springframework.ui.Model;
 import org.volunteers.scheduler.model.Event;
-import org.volunteers.scheduler.model.Volunteer;
 import org.volunteers.scheduler.service.SchedulerService;
 
 @org.springframework.stereotype.Component
@@ -20,11 +20,11 @@ public class EventPageModel extends PageModelSupport {
                   boolean create, int page,
                   Model model, HttpSession session) {
         var eventPage = service.eventsPage(page);
-        var events = eventPage.getContent();
+        var events = eventPage.getContent().stream().filter(e -> access.scopeFor(session, e).has("VIEW_EVENTS")).toList();
         Set<Long> manageable = new HashSet<>(), administrable = new HashSet<>();
         for (Event listed : events) {
-            if (access.canManage(session, listed.getId())) manageable.add(listed.getId());
-            if (access.canAdminister(session, listed.getId())) administrable.add(listed.getId());
+            if (access.scopeFor(session, listed).has("EDIT_EVENT")) manageable.add(listed.getId());
+            if (access.scopeFor(session, listed).has("DELETE_EVENT")) administrable.add(listed.getId());
         }
         model.addAttribute("manageableEventIds", manageable);
         model.addAttribute("administrableEventIds", administrable);
@@ -36,6 +36,12 @@ public class EventPageModel extends PageModelSupport {
             catch (org.springframework.web.server.ResponseStatusException ex) { session.removeAttribute("activeEvent"); }
         }
         model.addAttribute("event", active);
+        model.addAttribute("switcherEvents", events);
+        if (active != null) {
+            var scope = access.scopeFor(session, active);
+            model.addAttribute("departmentAccess", scope);
+            model.addAttribute("canAnnounce", scope.has("ANNOUNCE"));
+        }
         Map<String, String> defaults = new HashMap<>();
         if (edit != null) {
             Event e = events.stream().filter(item -> item.getId().equals(edit)).findFirst().orElseGet(() -> service.event(edit));
@@ -69,10 +75,25 @@ public class EventPageModel extends PageModelSupport {
         }
         return "pages/home";
     }
+    String permission(long eventId, Model model, HttpSession session) {
+        Event event = access.requestEvent(eventId);
+        model.addAttribute("event", event);
+        model.addAttribute("base", "/events/" + eventId);
+        session.setAttribute("activeEvent", eventId);
+        var matrix = new EventPermission.Matrix(event);
+        model.addAttribute("matrix", matrix);
+        model.addAttribute("columns", matrix.columns());
+        model.addAttribute("groups", java.util.Arrays.stream(EventPermission.values())
+                .collect(java.util.stream.Collectors.groupingBy(p -> p.group, java.util.LinkedHashMap::new, java.util.stream.Collectors.toList())));
+        return "pages/directory";
+    }
     String more(long eventId, Model model, HttpSession session) {
+        prepareEvent(eventId, model, session);
+        return "pages/more";
+    }
+    private void prepareEvent(long eventId, Model model, HttpSession session) {
         model.addAttribute("event", service.event(eventId));
         model.addAttribute("base", "/events/" + eventId);
         session.setAttribute("activeEvent", eventId);
-        return "pages/more";
     }
 }

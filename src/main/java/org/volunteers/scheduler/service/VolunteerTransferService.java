@@ -28,12 +28,17 @@ public class VolunteerTransferService {
         this.assignments = assignments; this.audits = audits; this.access = access;
     }
     public void authorize(long source, HttpSession session) {
-        if (!access.canAdminister(session, source)) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        var scope = access.departmentAccess(session, source);
+        if (!scope.has("TRANSFER") || !scope.has("VIEW_EVENTS")) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
     }
     public List<Event> destinations(long source, HttpSession session) {
         authorize(source, session);
         return events.findAllByOrderByStartDateDescIdDesc().stream()
-            .filter(e -> e.getId() != source && access.canAdminister(session, e.getId())).toList();
+            .filter(e -> e.getId() != source)
+            .filter(e -> {
+                var scope = access.scopeFor(session, e);
+                return scope.has("TRANSFER") && scope.has("VIEW_EVENTS");
+            }).toList();
     }
     public Review review(long source, long destination, List<Long> ids, Action action, HttpSession session) {
         authorize(source, session); authorize(destination, session);
@@ -93,9 +98,10 @@ public class VolunteerTransferService {
                 .map(e -> e.getKey().getName() + ": " + e.getValue().name()).toList().toString();
             audits.save(new VolunteerTransferAudit((String) session.getAttribute(PhoneAccess.SESSION), v,
                 destination, action.name(), "Source " + previous + "; source administrator=" + v.isEventAdministrator()
-                    + "; destination No Department Yet: VOLUNTEER"));
+                    + "; source committee=" + v.isCommittee() + "; destination No Department Yet: VOLUNTEER"));
             if (action == Action.MOVE) {
-                v.setParticipationEnded(true); v.setEventAdministrator(false); v.getDepartmentRoles().clear();
+                v.setParticipationEnded(true); v.setEventAdministrator(false); v.setCommittee(false); v.getDepartmentRoles().clear();
+                v.setChartPositions(Set.of());
                 volunteers.save(v);
             }
         }

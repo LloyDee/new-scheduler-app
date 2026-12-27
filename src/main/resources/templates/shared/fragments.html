@@ -61,14 +61,14 @@
           <button th:if="${row.assignments.size() > 6}" type="button" class="text-button volunteer-view-all" data-shift-open aria-haspopup="dialog" th:attr="aria-controls=${'shift-details-' + row.shift.id}" th:text="${'View all ' + row.assignments.size() + ' volunteers'}"></button>
           <dialog class="app-dialog shift-details-dialog" th:id="${'shift-details-' + row.shift.id}" th:attr="aria-label='Details',data-detail-url=${base + '/schedule/' + row.shift.id + '/detail'}"><div class="app-dialog-content" data-detail-body><h2 tabindex="-1">Details</h2><p role="status">Loading details...</p></div><form method="dialog" class="app-dialog-footer"><button>Close</button></form></dialog>
         </th:block>
-        <th:block th:if="${editable and canManage}">
+        <th:block th:if="${editable and (departmentAccess.has('EDIT_SHIFT') or departmentAccess.has('DELETE_SHIFT') or departmentAccess.has('ASSIGN'))}">
           <div class="shift-menu">
             <button type="button" class="shift-menu-toggle" aria-label="Shift actions" aria-expanded="false"
                     th:attr="aria-controls=${'shift-actions-' + row.shift.id}"><span aria-hidden="true">&#8943;</span></button>
             <div class="shift-menu-items" th:id="${'shift-actions-' + row.shift.id}" hidden>
-              <button type="button" th:attr="data-assignment-dialog=${'assignment-dialog-' + row.shift.id},aria-controls=${'assignment-dialog-' + row.shift.id}" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6m3 11v-3a6 6 0 0 0-2-4"/></svg> Choose Volunteers</button>
-              <a th:href="@{${base + '/schedule'}(edit=${row.shift.id})}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 4 5 5M4 20l5-1L21 7l-5-5L4 14z"/></svg> Edit Shift</a>
-              <form method="post" th:action="@{${base + '/schedule/' + row.shift.id + '/delete'}}" data-confirm="Delete this shift and all its assignments?">
+              <button th:if="${departmentAccess.has('ASSIGN')}" type="button" th:attr="data-assignment-dialog=${'assignment-dialog-' + row.shift.id},aria-controls=${'assignment-dialog-' + row.shift.id}" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6m3 11v-3a6 6 0 0 0-2-4"/></svg> Choose Volunteers</button>
+              <a th:if="${departmentAccess.has('EDIT_SHIFT')}" th:href="@{${base + '/schedule'}(edit=${row.shift.id})}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 4 5 5M4 20l5-1L21 7l-5-5L4 14z"/></svg> Edit Shift</a>
+              <form th:if="${departmentAccess.has('DELETE_SHIFT')}" method="post" th:action="@{${base + '/schedule/' + row.shift.id + '/delete'}}" data-confirm="Delete this shift and all its assignments?">
                 <button class="danger"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg> Delete Shift</button>
               </form>
             </div>

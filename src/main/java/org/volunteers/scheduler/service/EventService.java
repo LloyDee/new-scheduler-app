@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.volunteers.scheduler.model.Department;
 import org.volunteers.scheduler.model.Event;
 import org.volunteers.scheduler.model.Volunteer;
 import org.volunteers.scheduler.repository.Assignments;
@@ -95,6 +96,13 @@ public class EventService {
         String circuit = type == Event.Type.CIRCUIT_ASSEMBLY ? optional(input, "circuit", 60) : "";
         Event e = id == null ? new Event() : schedulerQueries.event(id);
         if (id != null) {
+            if (type == Event.Type.CIRCUIT_ASSEMBLY && e.getType() == Event.Type.REGIONAL_CONVENTION) {
+                require(!volunteers.existsByEventIdAndCommitteeTrue(id), "Reassign Convention Committee members before changing to a Circuit Assembly.");
+                require(departments.findByEventIdOrderByNameAscIdAsc(id).stream().noneMatch(Department::hasChartOverrides),
+                        "Clear department chart overrides before changing to a Circuit Assembly.");
+                require(volunteers.findByEventIdOrderByNameAscIdAsc(id).stream().allMatch(v -> v.getChartPositions().isEmpty()),
+                        "Clear convention chart positions before changing to a Circuit Assembly.");
+            }
             require(shifts.findByDepartmentEventIdOrderByDateAscStartTimeAscIdAsc(id).stream()
                     .noneMatch(s -> s.getDate().isBefore(start) || s.getDate().isAfter(end)),
                     "These dates exclude existing shifts. Move or delete those shifts first.");

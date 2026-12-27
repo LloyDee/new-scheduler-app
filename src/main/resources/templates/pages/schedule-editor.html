@@ -11,7 +11,7 @@
           ></h2>
           <div th:if="${departments.isEmpty()}" class="empty">
             <p>Add a department before creating shifts.</p>
-            <a th:if="${canManage}" class="button" th:href="${base + '/departments?create=true'}"
+            <a th:if="${departmentAccess.canCreate()}" class="button" th:href="${base + '/departments?create=true'}"
               >Add department</a
             >
           </div>

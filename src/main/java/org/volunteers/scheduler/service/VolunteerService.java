@@ -67,18 +67,21 @@ public class VolunteerService {
 
     @Transactional
     public Volunteer saveVolunteer(long eventId, Long id, Map<String, String> input) {
-        return saveVolunteer(eventId, id, input, true);
+        return saveVolunteer(eventId, id, input, DepartmentAccess.FULL);
     }
 
     @Transactional
-    public Volunteer saveVolunteer(long eventId, Long id, Map<String, String> input, boolean mayAdminister) {
+    public Volunteer saveVolunteer(long eventId, Long id, Map<String, String> input, DepartmentAccess scope) {
         Event e = events.lockForVolunteerUpdate(eventId).orElseThrow(SchedulerService::notFound);
         List<Volunteer> existing = volunteers.findByEventIdOrderByNameAscIdAsc(eventId);
         Volunteer current = id == null ? null : existing.stream().filter(v -> v.getId().equals(id))
             .findFirst().orElseThrow(SchedulerService::notFound);
-        if (!mayAdminister && ((current != null && current.isEventAdministrator())
-                || Boolean.parseBoolean(input.get("eventAdministrator"))))
+        boolean committee = "committee".equals(input.get("eventAdministrator"));
+        boolean administrator = Boolean.parseBoolean(input.get("eventAdministrator"));
+        if (!scope.allows(EventPermission.ADMINISTER) && ((current != null && current.isEventLeader())
+                || administrator || committee))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        require(!committee || e.getType() == Event.Type.REGIONAL_CONVENTION, "Convention Committee is only available for Regional Conventions.");
         String name = required(input, "name", 160), phone = required(input, "phone", 60);
         ownerIdentity.requireVolunteerPhone(phone);
         require(phone.matches("[0-9() .-]+"), "Enter a 10-digit phone number.");
@@ -103,15 +106,23 @@ public class VolunteerService {
             Volunteer.Role role;
             try { role = Volunteer.Role.valueOf(entry.getValue()); }
             catch (IllegalArgumentException ex) { throw invalid("Choose a valid role for " + selected.getName() + "."); }
+            if (!scope.canChange(departmentId, role)) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
             departmentRoles.put(selected, role);
         }
+        if (current != null) current.getDepartmentRoles().forEach((department, role) -> {
+            if (!scope.canChange(department.getId(), role)) {
+                // The phone is the login identity. Changing it would transfer the protected role.
+                if (!PhoneAccess.normalize(current.getPhone()).equals(phoneDigits) || departmentRoles.containsKey(department))
+                    throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+                departmentRoles.put(department, role);
+            }
+        });
         require(departmentRoles.values().stream().noneMatch(role -> role == Volunteer.Role.ADMIN), "Use the event administrator setting instead of department Admin.");
-        boolean administrator = Boolean.parseBoolean(input.getOrDefault("eventAdministrator", "false"));
         if (current != null && current.isEventAdministrator() && !administrator)
             require(existing.stream().anyMatch(other -> !Objects.equals(other.getId(), id) && other.isEventAdministrator()), LAST_ADMIN);
         boolean noDepartment = "none".equals(input.get("departmentChoice"));
-        require(administrator || id == null || !noDepartment, "Choose a department and its role.");
-        require(administrator || !departmentRoles.isEmpty() || noDepartment,
+        require(administrator || committee || id == null || !noDepartment, "Choose a department and its role.");
+        require(administrator || committee || !departmentRoles.isEmpty() || noDepartment,
                 id == null ? "Choose a department and its role, or No Department Yet." : "Choose a department and its role.");
         require(!noDepartment || departmentRoles.isEmpty(), "No Department Yet cannot be combined with department roles.");
         for (var membership : departmentRoles.entrySet()) {
@@ -126,6 +137,12 @@ public class VolunteerService {
         Volunteer v = current == null ? new Volunteer() : current;
         v.setEvent(e); v.setName(name); v.setPhone(phone); v.setEmail(email); v.setCongregation(congregation); v.setNotes(notes);
         v.setEventAdministrator(administrator);
+        if (v.isCommittee() && !committee) {
+            var positions = v.getChartPositions();
+            positions.removeIf(p -> p.group == org.volunteers.scheduler.model.ChartPosition.Group.COMMITTEE);
+            v.setChartPositions(positions);
+        }
+        v.setCommittee(committee);
         v.setPrivilege(privilege);
         v.getDepartmentRoles().clear();
         v.getDepartmentRoles().putAll(departmentRoles);
@@ -134,14 +151,14 @@ public class VolunteerService {
 
     @Transactional
     public void deleteVolunteer(long eventId, long id) {
-        deleteVolunteer(eventId, id, true);
+        deleteVolunteer(eventId, id, DepartmentAccess.FULL);
     }
 
     @Transactional
-    public void deleteVolunteer(long eventId, long id, boolean mayAdminister) {
+    public void deleteVolunteer(long eventId, long id, DepartmentAccess scope) {
         events.lockForVolunteerUpdate(eventId).orElseThrow(SchedulerService::notFound);
         Volunteer v = schedulerQueries.volunteer(eventId, id);
-        if (v.isEventAdministrator() && !mayAdminister) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        if (!scope.canDeleteVolunteer(v)) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         require(!v.isEventAdministrator() || volunteers.findByEventIdOrderByNameAscIdAsc(eventId).stream()
             .anyMatch(other -> !other.getId().equals(id) && other.isEventAdministrator()), LAST_ADMIN);
         assignments.deleteAll(assignments.findByShiftDepartmentEventIdOrderByIdAsc(eventId).stream()

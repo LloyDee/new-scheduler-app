@@ -9,14 +9,16 @@ public interface Volunteers extends JpaRepository<Volunteer, Long> {
         Long getVolunteerId();
         String getName();
         boolean getEventAdministrator();
+        boolean getCommittee();
         Long getEventId();
+        org.volunteers.scheduler.model.Event getAccessEvent();
         Long getDepartmentId();
         Volunteer.Role getRole();
     }
 
     @org.springframework.data.jpa.repository.Query("""
-        select v.id as volunteerId, v.name as name, v.eventAdministrator as eventAdministrator, v.event.id as eventId,
-               key(roles).id as departmentId, value(roles) as role
+        select v.id as volunteerId, v.name as name, v.eventAdministrator as eventAdministrator, v.committee as committee, v.event.id as eventId,
+               v.event as accessEvent, key(roles).id as departmentId, value(roles) as role
         from Volunteer v left join v.departmentRoles roles
         where v.normalizedPhone = :phone and v.participationEnded = false
         """)
@@ -46,6 +48,7 @@ public interface Volunteers extends JpaRepository<Volunteer, Long> {
     @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"event", "departmentRoles"})
     List<Volunteer> findByEventIdOrderByNameAscIdAsc(Long eventId);
     long countByEventIdAndParticipationEndedFalse(long eventId);
+    boolean existsByEventIdAndCommitteeTrue(long eventId);
     @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"event", "departmentRoles"})
     @org.springframework.data.jpa.repository.Query("""
         select distinct v from Volunteer v join v.departmentRoles roles

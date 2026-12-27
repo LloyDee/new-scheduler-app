@@ -38,6 +38,11 @@ public class VolunteerImportService {
 
     @Transactional
     public int importFile(long eventId, MultipartFile file) {
+        return importFile(eventId, file, DepartmentAccess.FULL);
+    }
+
+    @Transactional
+    public int importFile(long eventId, MultipartFile file, DepartmentAccess scope) {
         events.lockForVolunteerUpdate(eventId).orElseThrow(() -> new IllegalArgumentException("Choose an active event first."));
         if (file.isEmpty()) throw new IllegalArgumentException("Choose a non-empty CSV or Excel file.");
         if (file.getSize() > 10 * 1024 * 1024) throw new IllegalArgumentException("File exceeds the 10 MB upload limit.");
@@ -78,7 +83,7 @@ public class VolunteerImportService {
             duplicate(names, key(input.get("name")), line.row(), "Name");
             duplicate(phones, digits(input.get("phone")), line.row(), "Phone");
             if (input.entrySet().stream().noneMatch(e -> e.getKey().startsWith("departmentRole_") && !e.getValue().isBlank())) input.put("departmentChoice", "none");
-            try { scheduler.saveVolunteer(eventId, null, input); }
+            try { scheduler.saveVolunteer(eventId, null, input, scope); }
             catch (IllegalArgumentException ex) { throw error(line.row(), validationColumn(ex.getMessage(), headers), ex.getMessage()); }
             count++;
         }

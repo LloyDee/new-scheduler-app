@@ -93,7 +93,7 @@ class OwnershipIntegrationTest {
     }
     @Test void newEventBelongsToItsCreatorWithoutAdministrationDepartment() {
         var d = scheduler.saveDepartment(event.getId(), null, Map.of("name", "Parking"));
-        var input = profile("2105550003", false); input.remove("departmentChoice"); input.put("departmentRole_" + d.getId(), "OVERSEER");
+        var input = profile("2105550003", true); input.remove("departmentChoice"); input.put("departmentRole_" + d.getId(), "OVERSEER");
         scheduler.saveVolunteer(event.getId(), null, input);
         Event created = access.saveEvent(null, Map.of("type", "REGIONAL_CONVENTION", "startDate", "2027-06-11"), session("2105550003"));
         events.add(created.getId());
@@ -146,11 +146,15 @@ class OwnershipIntegrationTest {
         scheduler.saveVolunteer(event.getId(), first.getId(), input);
         var files = new HashMap<>(backups.capture(event.getId()).files());
         files.replaceAll((type, bytes) -> {
-            String csv = new String(bytes, java.nio.charset.StandardCharsets.UTF_8).replace("\"scheduler-backup\",\"3\"", "\"scheduler-backup\",\"1\"");
+            String csv = new String(bytes, java.nio.charset.StandardCharsets.UTF_8).replace("\"scheduler-backup\",\"5\"", "\"scheduler-backup\",\"1\"");
             if (type.equals("volunteers")) {
                 var lines = new ArrayList<>(csv.lines().toList());
-                lines.set(1, lines.get(1).replace(",\"eventAdministrator\",\"participationEnded\"", ""));
-                for (int i = 2; i < lines.size(); i++) lines.set(i, lines.get(i).substring(0, lines.get(i).lastIndexOf(',', lines.get(i).lastIndexOf(',') - 1)).replace("VOLUNTEER", "ADMIN"));
+                lines.set(1, lines.get(1).replace(",\"eventAdministrator\",\"participationEnded\",\"committee\",\"chartPositions\"", ""));
+                for (int i = 2; i < lines.size(); i++) {
+                    String row = lines.get(i);
+                    for (int field = 0; field < 4; field++) row = row.substring(0, row.lastIndexOf(','));
+                    lines.set(i, row.replace("VOLUNTEER", "ADMIN"));
+                }
                 csv = String.join("\r\n", lines) + "\r\n";
             }
             return csv.getBytes(java.nio.charset.StandardCharsets.UTF_8);

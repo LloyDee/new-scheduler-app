@@ -21,6 +21,14 @@ public class Event {
     @Column(length = 240) private String venue;
     @Column(length = 60) private String assembly;
     @Column(length = 60) private String circuit;
+    @Column(columnDefinition = "text") private String permissionOverrides;
+    private Long permissionRevision;
+    public String getPermissionOverrides() { return permissionOverrides == null ? "" : permissionOverrides; }
+    public long getPermissionRevision() { return permissionRevision == null ? 0 : permissionRevision; }
+    public void updatePermissions(String overrides) {
+        permissionOverrides = overrides;
+        permissionRevision = getPermissionRevision() + 1;
+    }
     public Long getId() { return id; }
     public String getName() { return name; }
     public int assistantOverseerLimit() { return type == Type.REGIONAL_CONVENTION ? 3 : 2; }

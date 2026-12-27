@@ -6,7 +6,7 @@
 >
   <body>
     <section>
-      <div class="page-heading" th:if="${canManage}">
+      <div class="page-heading" th:if="${departmentAccess.canCreate()}">
         <a class="button" th:href="${base + '/departments?create=true'}"
           >+ Add department</a
           >
@@ -48,8 +48,8 @@
               <button type="button" class="department-menu-toggle" aria-label="Department actions" aria-expanded="false" th:attr="aria-controls=${'department-actions-' + d.id}"><span aria-hidden="true">&#8943;</span></button>
               <div class="department-menu-items" th:id="${'department-actions-' + d.id}" hidden>
                 <button type="button" data-department-open aria-haspopup="dialog" th:attr="aria-controls=${'department-dialog-' + d.id}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>View Department</button>
-                <a th:if="${canManage}" th:href="@{${base + '/departments'}(edit=${d.id})}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 4 5 5M4 20l5-1L21 7l-5-5L4 14z"/></svg>Edit Department</a>
-                <form th:if="${canManage}" method="post" th:action="@{${base + '/departments/' + d.id + '/delete'}}" data-confirm="Delete this department and all its shifts and assignments?">
+                <a th:if="${departmentAccess.canEdit(d.id)}" th:href="@{${base + '/departments'}(edit=${d.id})}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 4 5 5M4 20l5-1L21 7l-5-5L4 14z"/></svg>Edit Department</a>
+                <form th:if="${departmentAccess.canDelete(d.id)}" method="post" th:action="@{${base + '/departments/' + d.id + '/delete'}}" data-confirm="Delete this department and all its shifts and assignments?">
                   <button class="danger"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>Delete Department</button>
                 </form>
               </div>

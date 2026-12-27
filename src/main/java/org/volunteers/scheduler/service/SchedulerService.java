@@ -103,8 +103,8 @@ public class SchedulerService {
 
     /** Validate changes to administrator memberships under the same lock as to write. */
     @Transactional
-    public Volunteer saveVolunteer(long eventId, Long id, Map<String, String> input, boolean mayAdminister) {
-        return volunteerService.saveVolunteer(eventId, id, input, mayAdminister);
+    public Volunteer saveVolunteer(long eventId, Long id, Map<String, String> input, DepartmentAccess scope) {
+        return volunteerService.saveVolunteer(eventId, id, input, scope);
     }
 
     @Transactional
@@ -143,8 +143,8 @@ public class SchedulerService {
     }
 
     @Transactional
-    public void deleteVolunteer(long eventId, long id, boolean mayAdminister) {
-        volunteerService.deleteVolunteer(eventId, id, mayAdminister);
+    public void deleteVolunteer(long eventId, long id, DepartmentAccess scope) {
+        volunteerService.deleteVolunteer(eventId, id, scope);
     }
 
     @Transactional

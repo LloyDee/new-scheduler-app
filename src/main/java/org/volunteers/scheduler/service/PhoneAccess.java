@@ -24,15 +24,92 @@ public class PhoneAccess {
     }
     public boolean canAdminister(HttpSession session, Long eventId) {
         return isAppOwner(session) || permissions(session).stream()
-            .anyMatch(row -> Objects.equals(row.getEventId(), eventId) && row.getEventAdministrator());
+            .anyMatch(row -> Objects.equals(row.getEventId(), eventId) && eventRole(row) != null);
+    }
+    private EventPermission.Column eventRole(Volunteers.AccessRow row) {
+        if (row.getEventAdministrator()) return EventPermission.Column.ADMIN;
+        if (row.getCommittee() && row.getAccessEvent().getType() == Event.Type.REGIONAL_CONVENTION)
+            return EventPermission.Column.COMMITTEE;
+        return null;
     }
     public Volunteer saveManagedVolunteer(long eventId, Long id, Map<String,String> input, HttpSession session) {
-        if (!canManage(session, eventId)) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
-        return scheduler.saveVolunteer(eventId, id, input, canAdminister(session, eventId));
+        var scope = departmentAccess(session, eventId);
+        if (!scope.allows(id == null ? EventPermission.ADD_PERSON : EventPermission.EDIT_PERSON))
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
+        return scheduler.saveVolunteer(eventId, id, input, scope);
     }
     public void deleteManagedVolunteer(long eventId, long id, HttpSession session) {
-        if (!canManage(session, eventId)) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
-        scheduler.deleteVolunteer(eventId, id, canAdminister(session, eventId));
+        scheduler.deleteVolunteer(eventId, id, departmentAccess(session, eventId));
+    }
+    public boolean canCreateEvent(HttpSession session) {
+        if (isAppOwner(session)) return true;
+        return permissions(session).stream().anyMatch(row -> {
+            var role = eventRole(row);
+            if (role == null) role = row.getRole() == null || row.getRole() == Volunteer.Role.ADMIN ? EventPermission.Column.VOLUNTEER
+                    : EventPermission.Column.valueOf(row.getRole().name());
+            var matrix = new EventPermission.Matrix(row.getAccessEvent());
+            return matrix.enabled(role, EventPermission.VIEW_EVENTS) && matrix.enabled(role, EventPermission.CREATE_EVENT);
+        });
+    }
+    public boolean canReceive(HttpSession session, long eventId) {
+        var event = membershipEvent(session, eventId);
+        if (event == null) return false;
+        var scope = scopeFor(session, event);
+        return scope.allows(EventPermission.VIEW_EVENTS) && scope.allows(EventPermission.RECEIVE);
+    }
+    public Event membershipEvent(HttpSession session, long id) {
+        return permissions(session).stream().filter(row -> row.getEventId().equals(id))
+                .map(Volunteers.AccessRow::getAccessEvent).findFirst().orElse(null);
+    }
+    private RequestAttributes activeRequest() {
+        var attributes = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+        if (!(attributes instanceof org.springframework.web.context.request.ServletRequestAttributes servlet)
+                || servlet.getRequest().getMethod() == null || servlet.getRequest().getMethod().isBlank()) return null;
+        return attributes;
+    }
+    public Event requestEvent(long eventId) {
+        var attributes = activeRequest();
+        String key = Event.class.getName() + eventId;
+        if (attributes != null && attributes.getAttribute(key, RequestAttributes.SCOPE_REQUEST) instanceof Event event)
+            return event;
+        var event = RequestEvents.load(events, eventId);
+        if (attributes != null && event != null) attributes.setAttribute(key, event, RequestAttributes.SCOPE_REQUEST);
+        return event;
+    }
+    public DepartmentAccess departmentAccess(HttpSession session, long eventId) {
+        var attributes = activeRequest();
+        String key = DepartmentAccess.class.getName() + eventId + "." + (session == null ? "" : session.getAttribute(SESSION));
+        if (attributes != null && attributes.getAttribute(key, RequestAttributes.SCOPE_REQUEST) instanceof DepartmentAccess scope)
+            return scope;
+        var event = requestEvent(eventId);
+        if (event == null) throw SchedulerService.notFound();
+        var scope = scopeFor(session, event);
+        if (attributes != null) attributes.setAttribute(key, scope, RequestAttributes.SCOPE_REQUEST);
+        return scope;
+    }
+    public DepartmentAccess scopeFor(HttpSession session, Event event) {
+        Map<EventPermission.Column, Set<Long>> roles = new EnumMap<>(EventPermission.Column.class);
+        var leader = isAppOwner(session) ? EventPermission.Column.OWNER : permissions(session).stream()
+                .filter(row -> Objects.equals(row.getEventId(), event.getId()))
+                .map(this::eventRole).filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(null);
+        boolean admin = leader != null;
+        if (admin) roles.put(leader, Set.of());
+        else for (var row : permissions(session)) {
+            if (!Objects.equals(row.getEventId(), event.getId()) || row.getRole() == Volunteer.Role.ADMIN) continue;
+            var role = row.getRole() == null ? EventPermission.Column.VOLUNTEER : EventPermission.Column.valueOf(row.getRole().name());
+            roles.computeIfAbsent(role, ignored -> new HashSet<>()).add(row.getDepartmentId());
+        }
+        return new DepartmentAccess(admin, roles, new EventPermission.Matrix(event));
+    }
+    @Transactional
+    public void savePermissions(HttpSession session, long eventId, long revision, Set<String> checked) {
+        var event = events.lockForVolunteerUpdate(eventId).orElseThrow(SchedulerService::notFound);
+        var scope = scopeFor(session, event);
+        if (!scope.allows(EventPermission.PERMISSIONS) || !scope.allows(EventPermission.VIEW_EVENTS))
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
+        if (revision != event.getPermissionRevision())
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT);
+        event.updatePermissions(new EventPermission.Matrix(event).updated(checked, isAppOwner(session)));
     }
     public static String normalize(String phone) {
         if (phone == null || !phone.matches("[+0-9() .-]+")) return "";
@@ -69,18 +146,16 @@ public class PhoneAccess {
     public boolean canManage(HttpSession session, Long eventId) {
         return isAppOwner(session) || permissions(session).stream()
             .filter(row -> eventId == null || row.getEventId().equals(eventId))
-            .anyMatch(row -> row.getEventAdministrator() || managementRole(row.getRole()));
+            .anyMatch(row -> eventRole(row) != null || managementRole(row.getRole()));
     }
     public boolean canManageLogsAndNotifications(HttpSession session, Long eventId) {
-        return isAppOwner(session) || permissions(session).stream()
-            .filter(row -> eventId == null || row.getEventId().equals(eventId))
-            .anyMatch(row -> row.getEventAdministrator() || row.getRole() == Volunteer.Role.OVERSEER
-                || row.getRole() == Volunteer.Role.ASSISTANT_OVERSEER);
+        if (!signedIn(session)) return false;
+        if (isAppOwner(session)) return true;
+        return permissions(session).stream().filter(row -> eventId == null || row.getEventId().equals(eventId))
+                .anyMatch(row -> scopeFor(session, row.getAccessEvent()).allows(EventPermission.LOGS));
     }
     public boolean canAnnounce(HttpSession session, long eventId, long departmentId) {
-        return canAdminister(session, eventId) || permissions(session).stream().anyMatch(row ->
-            Objects.equals(row.getEventId(), eventId) && Objects.equals(row.getDepartmentId(), departmentId)
-            && (row.getRole() == Volunteer.Role.OVERSEER || row.getRole() == Volunteer.Role.ASSISTANT_OVERSEER));
+        return departmentAccess(session, eventId).canAnnounce(departmentId);
     }
     public Long department(HttpSession session, long eventId) {
         return permissions(session).stream().filter(row -> row.getEventId().equals(eventId))
@@ -104,9 +179,7 @@ public class PhoneAccess {
     private List<Volunteers.AccessRow> permissions(HttpSession session) {
         String key = session == null ? "" : normalize((String) session.getAttribute(SESSION));
         if (key.isEmpty() || ownerIdentity.matches(key)) return List.of();
-        var attributes = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
-        if (!(attributes instanceof org.springframework.web.context.request.ServletRequestAttributes servlet)
-                || servlet.getRequest().getMethod() == null || servlet.getRequest().getMethod().isBlank()) attributes = null;
+        var attributes = activeRequest();
         String cacheKey = PhoneAccess.class.getName() + ".permissions." + key;
         if (attributes != null) {
             Object cached = attributes.getAttribute(cacheKey, RequestAttributes.SCOPE_REQUEST);
@@ -121,6 +194,8 @@ public class PhoneAccess {
     }
     @Transactional
     public Event saveEvent(Long id, Map<String, String> input, HttpSession session) {
+        if (!(id == null ? canCreateEvent(session) : departmentAccess(session, id).allows(EventPermission.EDIT_EVENT)))
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
         return scheduler.saveEvent(id, input, (String) session.getAttribute(SESSION));
     }
     @Transactional

@@ -18,8 +18,7 @@
           <button th:unless="${backup}" class="secondary" type="button" data-print>
             Print report</button
           ><a
-            th:unless="${backup}"
-            class="button"
+            th:if="${!backup and departmentAccess.has('CSV')}" class="button"
             th:href="@{${base + '/reports.csv'}(type=${reportType},departmentId=${departmentId},date=${date},snapshot=${backupToken})}"
             >Download CSV</a
           >
@@ -33,22 +32,22 @@
         <label class="grow"
           >Report
           <select name="type" data-auto-submit>
-            <option
+            <option th:if="${departmentAccess.has('REPORTS')}"
               value="department"
               th:selected="${reportType == 'department'}"
             >
               Department schedules
             </option>
-            <option
+            <option th:if="${departmentAccess.has('REPORTS')}"
               value="volunteer"
               th:selected="${reportType == 'volunteer'}"
             >
               Volunteer assignments
             </option>
-            <option value="coverage" th:selected="${reportType == 'coverage'}">
+            <option th:if="${departmentAccess.has('REPORTS')}" value="coverage" th:selected="${reportType == 'coverage'}">
               Staffing coverage
             </option>
-            <option value="backup" th:selected="${reportType == 'backup'}">Backup Data</option>
+            <option th:if="${departmentAccess.has('BACKUP')}" value="backup" th:selected="${reportType == 'backup'}">Backup Data</option>
           </select></label
         ><label class="grow" th:unless="${backup}"
           >Department
@@ -73,7 +72,7 @@
              th:href="@{${base + '/reports.csv'}(type=${category},snapshot=${backupToken})}"
              th:text="${'Download ' + category + ' CSV'}"></a>
         </div>
-        <form th:if="${canManage}" method="post" th:action="@{${base + '/backups/refresh'}}">
+        <form th:if="${departmentAccess.has('REFRESH')}" method="post" th:action="@{${base + '/backups/refresh'}}">
           <p>To include changes made since this snapshot, capture a new backup and download all three files again.</p>
           <button class="secondary">Capture new backup</button>
         </form>
@@ -141,7 +140,7 @@
           </dl>
         </article>
       </div>
-      <details th:if="${canAdminister}" class="card no-print">
+      <details th:if="${departmentAccess.has('RESTORE')}" class="card no-print">
         <summary>Restore event from CSV backup</summary>
         <p>Upload the three files from the same backup snapshot. This replaces all departments, volunteers, shifts, and assignments in the opened event. The event details stay unchanged.</p>
         <p>Upload the original backup CSV files, up to 10 MB each. Ordinary report CSVs cannot be restored.</p>

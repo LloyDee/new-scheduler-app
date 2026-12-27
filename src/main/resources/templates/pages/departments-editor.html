@@ -36,6 +36,7 @@
                 th:text="${draft['description']}"
               ></textarea></label
             >
+            <th:block th:if="${departmentAccess.canLead(editId)}">
             <input type="hidden" name="leadershipSubmitted" value="true" />
             <label th:each="slot : ${#numbers.sequence(0, event.assistantOverseerLimit())}"
                    th:with="field=${slot == 0 ? 'overseerId' : 'assistant' + slot + 'Id'}">
@@ -45,6 +46,7 @@
                 <option th:each="candidate : ${leadershipCandidates}" th:value="${candidate.id}" th:text="${candidate.name}" th:selected="${draft.get(field) == candidate.id.toString()}"></option>
               </select>
             </label>
+            </th:block>
             <button
               th:text="${editId == null ? 'Add department' : 'Save changes'}"
             ></button

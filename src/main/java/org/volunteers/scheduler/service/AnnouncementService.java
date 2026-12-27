@@ -77,7 +77,7 @@ public class AnnouncementService {
     }
     public List<Message> pending(Long eventId, HttpSession session) {
         Set<Long> own = access.ids(session);
-        if (eventId == null || own.isEmpty()) return List.of();
+        if (eventId == null || own.isEmpty() || !access.canReceive(session, eventId)) return List.of();
         Map<Long, Announcement> messages = new HashMap<>();
         announcements.findByEventIdOrderByCreatedAtDescIdDesc(eventId).forEach(a -> messages.put(a.id, a));
         return recipients.findByVolunteerIdIn(own).stream().filter(r -> messages.containsKey(r.announcementId))
@@ -90,7 +90,8 @@ public class AnnouncementService {
         var a = announcements.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         var own = access.ids(session);
         var rows = recipients.findByAnnouncementId(id).stream().filter(r -> own.contains(r.volunteerId)).toList();
-        if (a.eventId == null || rows.isEmpty()) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        if (a.eventId == null || rows.isEmpty() || !access.canReceive(session, a.eventId))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         if (acknowledge && !a.acknowledgmentRequired) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         Instant now = Instant.now();
         for (var r : rows) {

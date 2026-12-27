@@ -46,15 +46,21 @@ public class VolunteerPageModel extends PageModelSupport {
                         .collect(java.util.stream.Collectors.joining(" "))));
         model.addAttribute("congregationLabels", congregationLabels);
         model.addAttribute("canDeleteVolunteer", false);
+        var scope = access.departmentAccess(session, eventId);
+        model.addAttribute("managedEditor", scope.has(edit == null ? "ADD_PERSON" : "EDIT_PERSON"));
+        Map<Long, String> lockedRoles = new HashMap<>();
+        model.addAttribute("lockedRoles", lockedRoles);
         Map<String, String> defaults = new HashMap<>();
         if (edit != null) {
             Volunteer v = snapshotVolunteer(data, edit);
-            model.addAttribute("canDeleteVolunteer", access.canManage(session, eventId)
-                    && (!v.isEventAdministrator() || access.canAdminister(session, eventId)));
+            model.addAttribute("canDeleteVolunteer", scope.canDeleteVolunteer(v));
+            v.getDepartmentRoles().forEach((d, role) -> {
+                if (!scope.canChange(d.getId(), role)) lockedRoles.put(d.getId(), d.getName() + " — " + role.getLabel());
+            });
             defaults.putAll(Map.of("name", v.getName(), "phone", v.getPhone(), "email", v.getEmail(),
                     "congregation", v.getCongregation(), "notes", v.getNotes()));
-            if (v.isEventAdministrator() && v.getDepartmentRoles().isEmpty()) defaults.put("departmentChoice", "none");
-            defaults.put("eventAdministrator", Boolean.toString(v.isEventAdministrator()));
+            if (v.isEventLeader() && v.getDepartmentRoles().isEmpty()) defaults.put("departmentChoice", "none");
+            defaults.put("eventAdministrator", v.isCommittee() ? "committee" : Boolean.toString(v.isEventAdministrator()));
             defaults.put("privilege", v.getPrivilege() == null ? "" : v.getPrivilege().name());
             v.getDepartmentRoles().forEach((department, role) -> defaults.put("departmentRole_" + department.getId(), role.name()));
         }

@@ -46,7 +46,7 @@ public class VolunteerController {
     String saveVolunteer(@PathVariable long eventId, @RequestParam(required = false) Long id,
                          @RequestParam Map<String, String> input, RedirectAttributes flash, HttpSession session) {
         String base = "/events/" + eventId + "/volunteers";
-        return attempt(() -> { if (access.canManage(session, eventId)) access.saveManagedVolunteer(eventId, id, input, session);
+        return attempt(() -> { if (id == null || access.departmentAccess(session, eventId).has("EDIT_PERSON")) access.saveManagedVolunteer(eventId, id, input, session);
             else access.saveOwn(eventId, id, input, session); return base; },
                 base + editQuery(id), input, flash, "Volunteer saved.");
     }
@@ -71,7 +71,7 @@ public class VolunteerController {
         Long eventId = (Long) session.getAttribute("activeEvent");
         try {
             if (eventId == null) throw new IllegalArgumentException("Choose an active event first.");
-            int count = imports.importFile(eventId, file);
+            int count = imports.importFile(eventId, file, access.departmentAccess(session, eventId));
             flash.addFlashAttribute("importNotice", count + (count == 1 ? " volunteer imported." : " volunteers imported."));
         } catch (IllegalArgumentException ex) {
             flash.addFlashAttribute("importError", ex.getMessage() + " No volunteers were imported.");

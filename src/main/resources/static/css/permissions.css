@@ -1,0 +1,20 @@
+.directory-tabs, .permission-heading { display:flex; align-items:center; gap:1rem; flex-wrap:wrap }
+.directory-tabs { margin-bottom:1rem; border-bottom:1px solid var(--border) }
+.directory-tabs a { padding:.75rem .5rem; text-decoration:none; color:var(--muted); font-weight:600; border-bottom:3px solid transparent }
+.directory-tabs a[aria-current] { color:var(--green); border-color:currentColor }
+.permission-heading { justify-content:space-between }
+.permission-heading h2 { margin:0 }
+.permission-panel { min-width:0; max-width:100%; display:block }
+.permission-panel p { margin:.6rem 0; line-height:1.45 }
+.permission-scroll { overflow:auto; max-height:65vh; margin-top:1rem; border:1px solid var(--border); border-radius:12px }
+.permission-scroll table { width:100%; border-spacing:0; border-collapse:separate; font-size:.9rem; color:var(--ink) }
+.permission-scroll :is(th,td) { padding:0; text-align:center; border-bottom:1px solid var(--border); min-width:5.4rem; white-space:normal }
+.permission-scroll th { padding:.6rem .5rem; background:var(--surface-tint); font-weight:600 }
+.permission-scroll th:first-child { text-align:left; position:sticky; left:0; min-width:clamp(8rem,26vw,16rem); z-index:1 }
+.permission-scroll thead th { position:sticky; top:0; z-index:2; background:var(--green); color:white }
+.permission-scroll thead th:first-child { z-index:3 }
+.permission-scroll th.permission-group { background:var(--green-light); color:var(--green); font-weight:700 }
+.permission-scroll label { display:grid; place-items:center; height:2.65rem; margin:0 }
+.permission-scroll input[type=checkbox] { width:1.15rem; height:1.15rem; min-height:0; margin:0; padding:0; accent-color:var(--green); cursor:pointer }
+.permission-scroll input:disabled { opacity:.8; cursor:default }
+.permission-scroll tr:hover td, .permission-scroll td:focus-within { background:var(--green-light) }

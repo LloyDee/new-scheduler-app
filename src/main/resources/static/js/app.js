@@ -39,7 +39,7 @@ document.querySelectorAll("[data-department-picker]").forEach((picker) => {
       option.disabled = memberships.some((row) =>
         row.dataset.departmentId === option.value && !row.hidden);
     }
-    departmentSelect.required = administrator?.value !== "true" && !memberships.some((row) => !row.hidden);
+    departmentSelect.required = !["true", "committee"].includes(administrator?.value) && !picker.querySelector("[data-locked-role]") && !memberships.some((row) => !row.hidden);
   };
   administrator?.addEventListener("change", updateOptions);
   departmentSelect.addEventListener("change", () => {

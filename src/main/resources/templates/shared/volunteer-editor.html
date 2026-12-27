@@ -38,6 +38,7 @@
             >Phone
                 <input
                         name="phone"
+                        th:readonly="${!signup and managedEditor == true and lockedRoles != null and !lockedRoles.isEmpty()}"
                         required
                         type="tel"
                         data-phone
@@ -71,22 +72,25 @@
                             th:value="${privilege.name()}" th:text="${privilege.label}"
                             th:selected="${draft['privilege'] == privilege.name()}"></option>
                 </select></label>
-                <label th:if="${canAdminister and !signup}">Event administrator
+                <label th:if="${canAdminister and !signup}">Event role
                     <select name="eventAdministrator">
-                        <option value="false" th:selected="${draft['eventAdministrator'] != 'true'}">No</option>
-                        <option value="true" th:selected="${draft['eventAdministrator'] == 'true'}">Yes</option>
+                        <option value="false" th:selected="${draft['eventAdministrator'] != 'true' and draft['eventAdministrator'] != 'committee'}">None</option>
+                        <option value="true" th:selected="${draft['eventAdministrator'] == 'true'}">Event Administrator</option>
+                        <option th:if="${event.type.name() == 'REGIONAL_CONVENTION'}" value="committee" th:selected="${draft['eventAdministrator'] == 'committee'}">Convention Committee</option>
                     </select>
                 </label>
-                <fieldset th:if="${canManage and !signup}" class="form-stack" data-department-picker>
+                <fieldset th:if="${managedEditor == true and !signup}" class="form-stack" data-department-picker>
                     <legend>Departments and roles</legend>
                     <p class="muted" th:if="${editId == null}">Select a department and role, or choose No Department Yet. Volunteers without a department join their first assigned shift's department as a Volunteer.</p>
                     <p class="muted" th:if="${editId != null}">Select a department and role.</p>
-                    <p class="muted" th:if="${departments.isEmpty()}">
+                    <p class="muted" th:if="${departments.isEmpty() and departmentAccess.canCreate()}">
                         <a th:href="${base + '/departments?create=true'}">Add a department</a> to select
                         departments and roles<span th:if="${editId == null}">, or select No Department Yet below</span>.
                     </p>
 
+                    <p class="muted" data-locked-role th:each="entry : ${lockedRoles}" th:text="${entry.value + ' (read only)'}"></p>
                     <div class="form-stack" th:each="department : ${departments}"
+                         th:if="${departmentAccess.canAssign(department.id) and !lockedRoles.containsKey(department.id)}"
                          data-department-membership th:attr="data-department-id=${department.id}"
                          th:hidden="${#strings.isEmpty(draft['departmentRole_' + department.id])}">
                         <label>
@@ -95,6 +99,7 @@
                                     th:required="${!#strings.isEmpty(draft['departmentRole_' + department.id])}">
                                 <option value="">Choose a role</option>
                                 <option th:each="role : ${volunteerRoles}"
+                                        th:if="${departmentAccess.canChange(department.id, role)}"
                                         th:value="${role.name()}" th:text="${role.label}"
                                         th:selected="${draft['departmentRole_' + department.id] == role.name()}"></option>
                             </select>
@@ -104,10 +109,11 @@
                         </button>
                     </div>
                     <label>Department
-                        <select name="departmentChoice" data-department-select required>
+                        <select name="departmentChoice" data-department-select th:required="${lockedRoles.isEmpty()}">
                             <option value="">Choose a department</option>
-                            <option th:if="${editId == null or draft['eventAdministrator'] == 'true'}" value="none" th:selected="${draft['departmentChoice'] == 'none'}">No Department Yet</option>
+                            <option th:if="${editId == null or draft['eventAdministrator'] == 'true' or draft['eventAdministrator'] == 'committee'}" value="none" th:selected="${draft['departmentChoice'] == 'none'}">No Department Yet</option>
                             <option th:each="department : ${departments}"
+                                    th:if="${departmentAccess.canAssign(department.id) and !lockedRoles.containsKey(department.id)}"
                                     th:value="${department.id}" th:text="${department.name}"></option>
                         </select>
                     </label>

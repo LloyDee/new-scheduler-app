@@ -25,7 +25,9 @@ public class NotificationController {
     @GetMapping("/api/notifications/count") @ResponseBody
     ResponseEntity<Map<String, Long>> count(@RequestAttribute("schedulerDeviceId") String device, HttpSession session, @RequestParam(required = false) Long eventId) {
         String phone = org.volunteers.scheduler.service.PhoneAccess.normalize((String) session.getAttribute(org.volunteers.scheduler.service.PhoneAccess.SESSION));
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("count", announcements.unreadCountFor(device, eventId != null ? eventId : (Long) session.getAttribute("activeEvent"), phone)));
+        Long selected = eventId != null ? eventId : (Long) session.getAttribute("activeEvent");
+        if (selected != null && !access.canReceive(session, selected)) selected = null;
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("count", announcements.unreadCountFor(device, selected, phone)));
     }
 
     @GetMapping("/api/notifications") @ResponseBody

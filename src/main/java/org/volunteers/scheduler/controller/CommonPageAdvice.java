@@ -26,7 +26,7 @@ class CommonPageAdvice {
         model.addAttribute("event", null);
         Object id = session.getAttribute("activeEvent");
         String path = org.springframework.web.util.UrlPathHelper.defaultInstance.getPathWithinApplication(request);
-        boolean eventPage = path.equals("/events") || path.matches("/events/\\d+/(home|volunteers|departments|schedule|reports|more)");
+        boolean eventPage = path.equals("/events") || path.matches("/events/\\d+/(home|volunteers|departments|schedule|reports|more|directory)");
         if (id instanceof Long eventId && !eventPage && Set.of("GET", "HEAD").contains(request.getMethod())) {
             try { model.addAttribute("event", service.event(eventId)); }
             catch (org.springframework.web.server.ResponseStatusException ex) { session.removeAttribute("activeEvent"); }

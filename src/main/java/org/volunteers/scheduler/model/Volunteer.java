@@ -41,6 +41,24 @@ public class Volunteer {
     private Map<Department, Role> departmentRoles = new LinkedHashMap<>();
     @Column(nullable = false, columnDefinition = "boolean default false")
     private boolean eventAdministrator;
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean committee;
+    public boolean isCommittee() { return committee; }
+    public void setCommittee(boolean value) { committee = value; }
+    public boolean isEventLeader() { return eventAdministrator || committee; }
+    @Column(length = 500)
+    private String chartPositions;
+    public java.util.Set<ChartPosition> getChartPositions() {
+        var positions = java.util.EnumSet.noneOf(ChartPosition.class);
+        if (chartPositions != null && !chartPositions.isBlank())
+            for (String value : chartPositions.split(","))
+                if (!value.equals("SAFETY_ASSISTANT")) positions.add(ChartPosition.valueOf(value));
+        return positions;
+    }
+    public void setChartPositions(java.util.Set<ChartPosition> positions) {
+        chartPositions = positions.isEmpty() ? null : positions.stream().sorted().map(Enum::name)
+                .collect(java.util.stream.Collectors.joining(","));
+    }
     public boolean isEventAdministrator() { return eventAdministrator; }
     public void setEventAdministrator(boolean value) { eventAdministrator = value; }
     public Privilege getPrivilege() { return privilege; }
