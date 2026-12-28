@@ -3,6 +3,7 @@ package org.volunteers.scheduler.service;
 import java.util.*;
 import static org.volunteers.scheduler.service.EventPermission.*;
 import org.volunteers.scheduler.model.Volunteer;
+import org.volunteers.scheduler.model.Event;
 import org.volunteers.scheduler.model.Volunteer.Role;
 
 public record DepartmentAccess(boolean admin, Map<Column, Set<Long>> roles, Matrix matrix) {
@@ -17,6 +18,10 @@ public record DepartmentAccess(boolean admin, Map<Column, Set<Long>> roles, Matr
         return roles.keySet().stream().anyMatch(role -> matrix.enabled(role, permission));
     }
     public boolean has(String permission) { return allows(EventPermission.valueOf(permission)); }
+    public boolean canEditOrganization(Event event) {
+        return event.getType() == Event.Type.REGIONAL_CONVENTION
+                && (roles.containsKey(Column.OWNER) || roles.containsKey(Column.COMMITTEE));
+    }
     private boolean within(Long id, EventPermission permission) {
         return roles.entrySet().stream().anyMatch(entry -> matrix.enabled(entry.getKey(), permission)
                 && switch (entry.getKey()) {

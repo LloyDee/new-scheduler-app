@@ -80,7 +80,6 @@ public class AccessConfig implements WebMvcConfigurer {
                     var permission = switch (action) {
                         case "EventController.deleteEvent" -> DELETE_EVENT;
                         case "EventController.savePermissions" -> PERMISSIONS;
-                        case "OrganizationController.save" -> ADMINISTER;
                         case "ReportController.restoreBackup" -> RESTORE;
                         case "VolunteerTransferController.form", "VolunteerTransferController.confirm" -> TRANSFER;
                         case "DepartmentController.departments" -> edit ? EDIT_DEPT : create ? CREATE_DEPT : null;

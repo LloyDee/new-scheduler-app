@@ -28,7 +28,7 @@ public class OrganizationController {
         var scope = access.departmentAccess(session, eventId);
         var event = access.requestEvent(eventId);
         if (!scope.has("VIEW_PEOPLE") || !scope.has("VIEW_DEPARTMENTS") ||
-                (edit && (!scope.has("ADMINISTER") || event.getType() != Event.Type.REGIONAL_CONVENTION)))
+                (edit && !scope.canEditOrganization(event)))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         return event;
     }
@@ -48,6 +48,7 @@ public class OrganizationController {
             model.addAttribute("positionGroups", ChartPosition.Group.values());
         } else {
             model.addAttribute("chart", organization.chart(event));
+            model.addAttribute("hasProgram", OrganizationPdf.programCover(event) != null);
         }
         return "pages/directory";
     }
@@ -66,11 +67,13 @@ public class OrganizationController {
 
     @GetMapping(value = "/organization.pdf", produces = MediaType.APPLICATION_PDF_VALUE)
     @ResponseBody
-    ResponseEntity<byte[]> download(@PathVariable long eventId, HttpSession session) throws IOException {
-        var chart = organization.chart(authorize(eventId, session, false));
+    ResponseEntity<byte[]> download(@PathVariable long eventId, HttpSession session,
+                                    @RequestParam(defaultValue = "original") String format) throws IOException {
+        var event = authorize(eventId, session, false);
+        var chart = organization.chart(event);
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).cacheControl(CacheControl.noStore())
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
                         .filename("event-" + eventId + "-organization.pdf").build().toString())
-                .body(new OrganizationPdf().render(chart));
+                .body(new OrganizationPdf().render(chart, "program".equals(format) ? OrganizationPdf.programCover(event) : null));
     }
 }

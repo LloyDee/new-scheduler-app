@@ -6,6 +6,8 @@ import java.awt.Color;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.Locale;
+import java.net.URL;
+import org.volunteers.scheduler.model.Event;
 import org.librepdf.openpdf.fonts.Liberation;
 
 public final class OrganizationPdf {
@@ -16,7 +18,19 @@ public final class OrganizationPdf {
 
     public OrganizationPdf() throws IOException {}
 
-    public byte[] render(OrganizationService.Chart chart) {
+    // Covers from https://www.jw.org/en/library/programs/ keyed by publication code.
+    public static URL programCover(Event event) {
+        var start = event.getStartDate();
+        int year = start.getYear() + (start.getMonthValue() >= 9 ? 1 : 0);
+        String code;
+        if (event.getType() == Event.Type.REGIONAL_CONVENTION) code = "co-pgm";
+        else if ("with Circuit Overseer".equals(event.getAssembly())) code = "ca-copgm";
+        else if ("with Branch Representative".equals(event.getAssembly())) code = "ca-brpgm";
+        else return null;
+        return OrganizationPdf.class.getResource("/programs/" + code + (year - 2000) + ".jpg");
+    }
+
+    public byte[] render(OrganizationService.Chart chart, URL cover) throws IOException {
         var output = new ByteArrayOutputStream();
         var document = new Document(PageSize.A4.rotate(), 22, 22, 20, 30);
         var writer = PdfWriter.getInstance(document, output);
@@ -33,11 +47,27 @@ public final class OrganizationPdf {
         document.open();
         var title = new Paragraph(chart.title().toUpperCase(Locale.ENGLISH), heading);
         title.setAlignment(Element.ALIGN_CENTER);
-        document.add(title);
         var subtitle = new Paragraph(chart.subtitle(), regular);
         subtitle.setAlignment(Element.ALIGN_CENTER);
         subtitle.setSpacingAfter(6);
-        document.add(subtitle);
+        if (cover == null) {
+            document.add(title);
+            document.add(subtitle);
+        } else {
+            var header = new PdfPTable(new float[]{1, 14, 1});
+            header.setWidthPercentage(100);
+            header.setSpacingAfter(6);
+            header.getDefaultCell().setBorder(Rectangle.NO_BORDER);
+            header.addCell(Image.getInstance(cover));
+            var caption = new PdfPCell();
+            caption.setBorder(Rectangle.NO_BORDER);
+            caption.setVerticalAlignment(Element.ALIGN_MIDDLE);
+            caption.addElement(title);
+            caption.addElement(subtitle);
+            header.addCell(caption);
+            header.addCell("");
+            document.add(header);
+        }
         for (var section : chart.sections()) {
             var table = new PdfPTable(section.columns());
             table.setWidthPercentage(100);
@@ -54,6 +84,7 @@ public final class OrganizationPdf {
             }
             for (var item : section.cells()) {
                 var body = cell();
+                body.setRowspan(item.rowSpan());
                 var text = new Phrase();
                 if (!item.heading().isEmpty()) text.add(new Chunk(item.heading().toUpperCase(Locale.ENGLISH)
                         + (section.columns() == 1 ? ":  " : "\n"), bold));

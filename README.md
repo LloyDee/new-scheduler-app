@@ -122,11 +122,11 @@ volunteer before use (there is deliberately no public administrator-registration
 Choose **Download PDF** for a landscape copy. The chart and PDF require access to view
 both volunteers and departments. The separate Volunteers page still lists participants.
 
-For Regional Conventions, use **Edit positions** to assign committee officers, assistants,
-accounts auditors, safety coordinators and the chairman team. This requires permission to manage
-event administrators. Only Convention Committee members can fill the three committee officer
+For Regional Conventions, only the App Owner and that event's Convention Committee members
+can use **Edit Organization** to assign committee officers, assistants, accounts auditors,
+safety coordinators and the chairman team. Only Convention Committee members can fill the three committee officer
 positions. Chart positions do not grant access. Each department follows its roster unless
-you override its overseer or assistants in Edit positions. Clear an override to resume roster
+you override its overseer or assistants in **Edit Organization**. Clear an override to resume roster
 updates. Additional responsibilities allow multiple selections except Convention Chairman.
 Backups with department overrides use version 6 and restore those selections with the roster.
 

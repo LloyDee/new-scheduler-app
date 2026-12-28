@@ -15,7 +15,11 @@ import static org.volunteers.scheduler.model.ChartPosition.Group.*;
 @Service
 public class OrganizationService {
     public record Line(String label, String text) {}
-    public record Cell(String heading, List<Line> lines) {}
+    public record Cell(String heading, List<Line> lines, int rowSpan) {
+        public Cell(String heading, List<Line> lines) {
+            this(heading, lines, 1);
+        }
+    }
     public record Section(String title, int columns, boolean centered, List<Cell> cells) {}
     public record Chart(String title, String subtitle, String generated, List<Section> sections) {}
 
@@ -34,11 +38,6 @@ public class OrganizationService {
     public List<Volunteer> participants(long eventId) {
         return volunteers.findByEventIdOrderByNameAscIdAsc(eventId).stream()
                 .filter(v -> !v.isParticipationEnded() && !owner.matches(v.getPhone())).toList();
-    }
-
-    private static String display(Volunteer v) {
-        String congregation = v.getCongregation();
-        return v.getName() + (congregation == null || congregation.isBlank() ? "" : " (" + congregation + ")");
     }
 
     public record DepartmentRow(Long id, String name, boolean overrideLeader, boolean overrideAssistants,
@@ -70,7 +69,7 @@ public class OrganizationService {
         var depts = chartDepartments(event.getId(), candidates);
         var positions = new EnumMap<ChartPosition, List<String>>(ChartPosition.class);
         for (var v : candidates) {
-            String name = display(v);
+            String name = v.getName();
             for (var p : v.getChartPositions()) {
                 if (p.group == COMMITTEE && !v.isCommittee()) continue;
                 positions.computeIfAbsent(p, ignored -> new ArrayList<>()).add(name);
@@ -84,9 +83,9 @@ public class OrganizationService {
         List<Cell> cells = new ArrayList<>();
         for (var dept : depts) {
             var lines = new ArrayList<Line>();
-            dept.leaders().forEach(v -> lines.add(new Line("Overseer", display(v))));
+            dept.leaders().forEach(v -> lines.add(new Line("Overseer", v.getName())));
             if (lines.isEmpty()) lines.add(new Line("Overseer", "Unassigned"));
-            dept.assistants().forEach(v -> lines.add(new Line("Assistant", display(v))));
+            dept.assistants().forEach(v -> lines.add(new Line("Assistant", v.getName())));
             cells.add(new Cell(dept.name(), lines));
         }
         if (convention) cells = conventionLayout(cells);
@@ -133,6 +132,15 @@ public class OrganizationService {
         while (columns.stream().anyMatch(column -> !column.isEmpty())) {
             for (var column : columns) result.add(column.isEmpty() ? blank : column.pollFirstEntry().getValue());
         }
+        // Let Technical Crew occupy the empty program slot directly below it.
+        for (int i = 1; i + 3 < result.size(); i += 3) {
+            var cell = result.get(i);
+            if (departmentSlot(cell.heading()) == 7 && result.get(i + 3) == blank) {
+                result.set(i, new Cell(cell.heading(), cell.lines(), 2));
+                result.remove(i + 3);
+                break;
+            }
+        }
         result.addAll(other);
         return result;
     }
@@ -141,7 +149,7 @@ public class OrganizationService {
         var cells = group.positions().stream()
                 .map(p -> new Cell(p.label, names.getOrDefault(p, List.of("Unassigned")).stream()
                         .map(name -> new Line("", name)).toList())).toList();
-        return new Section(group.label, 3, group != DUTIES, cells);
+        return new Section(group.label, group == DUTIES ? 1 : 3, group != DUTIES, cells);
     }
 
     @Transactional

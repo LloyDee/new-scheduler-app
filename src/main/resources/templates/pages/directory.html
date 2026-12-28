@@ -9,9 +9,17 @@
           <h1>Directory</h1>
         </div>
         <div class="card-actions" th:if="${chart != null}">
-          <a class="button secondary" th:if="${canAdminister and event.type.name() == 'REGIONAL_CONVENTION'}"
-             th:href="@{${base + '/directory'}(positions=true)}">Edit positions</a>
-          <a class="button" th:href="${base + '/directory/organization.pdf'}" download>Download PDF</a>
+          <a class="button secondary" th:if="${departmentAccess.canEditOrganization(event)}"
+             th:href="@{${base + '/directory'}(positions=true)}">Edit Organization</a>
+          <form class="card-actions" method="get" th:action="${base + '/directory/organization.pdf'}">
+            <label for="pdf-format">Format</label>
+            <select id="pdf-format" name="format">
+              <option value="original">Original</option>
+              <option value="program" th:disabled="${!hasProgram}"
+                      th:text="${hasProgram ? 'Program' : 'Program (unavailable)'}">Program</option>
+            </select>
+            <button class="button" type="submit">Download PDF</button>
+          </form>
         </div>
       </div>
       <nav class="directory-tabs" aria-label="Directory">
@@ -24,7 +32,7 @@
         <div class="organization-grid">
           <th:block th:each="part : ${chart.sections}">
             <h3 th:unless="${part.title.empty}" th:text="${part.title}"></h3>
-            <div class="organization-cell" th:each="cell : ${part.cells}"
+            <div class="organization-cell" th:each="cell : ${part.cells}" th:style="|grid-row: span ${cell.rowSpan}|"
                  th:classappend="${(part.columns == 1 ? 'wide ' : '') + (part.centered ? 'centered' : '')}">
               <h4 th:unless="${cell.heading.empty}" th:text="${cell.heading}"></h4>
               <span th:each="line : ${cell.lines}" th:classappend="${line.text == 'Unassigned' ? 'vacant' : ''}"><strong
@@ -37,7 +45,7 @@
       </article>
       <form class="card form-stack organization-editor" th:if="${positions == true}" method="post"
             th:action="@{${base + '/directory/positions'}}">
-        <h2>Edit chart positions</h2>
+        <h2>Edit Organization</h2>
         <p class="muted">These assignments only change the chart. Choose committee leaders from volunteers with the Convention Committee event role.</p>
         <th:block th:each="group : ${positionGroups}">
         <fieldset th:if="${group.name() == 'DUTIES'}">
@@ -61,7 +69,7 @@
               <select th:name="${field}" th:multiple="${multi}" th:attr="aria-label=${dept.name + (multi ? ' assistants' : ' overseer')}">
                 <option th:unless="${multi}" value="">Unassigned</option>
                 <option th:each="v : ${candidates}" th:value="${v.id}" th:selected="${selected.contains(v)}"
-                        th:text="${v.name + (#strings.isEmpty(v.congregation) ? '' : ' (' + v.congregation + ')')}"></option>
+                        th:text="${v.name}"></option>
               </select>
             </div>
           </div>
@@ -75,7 +83,7 @@
                 <option th:unless="${position.multiple()}" value="">Unassigned</option>
                 <option th:each="v : ${candidates}" th:if="${group.name() != 'COMMITTEE' or v.committee}"
                         th:value="${v.id}" th:selected="${v.chartPositions.contains(position)}"
-                        th:text="${v.name + (#strings.isEmpty(v.congregation) ? '' : ' (' + v.congregation + ')')}"></option>
+                        th:text="${v.name}"></option>
               </select>
               <small th:if="${position.multiple()}">Select multiple names with Ctrl or Command.</small>
             </label>

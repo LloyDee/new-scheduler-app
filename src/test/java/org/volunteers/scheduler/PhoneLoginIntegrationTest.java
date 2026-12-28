@@ -234,6 +234,31 @@ class PhoneLoginIntegrationTest {
         mvc.perform(multipart("/settings/data/volunteers/import").file(file).session(session()).with(csrf()))
                 .andExpect(status().isForbidden());
     }
+    @Test void organizationEditingRequiresOwnerOrCommitteeForThisConvention() throws Exception {
+        String path = base() + "/directory";
+        var admin = profile("2105550100");
+        admin.put("eventAdministrator", "true");
+        service.saveVolunteer(event.getId(), volunteer.getId(), admin);
+        var other = service.saveEvent(null, Map.of("type", "REGIONAL_CONVENTION", "startDate", "2028-06-04"));
+        admin.put("eventAdministrator", "committee");
+        service.saveVolunteer(other.getId(), null, admin);
+        mvc.perform(get(path).session(session())).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Edit Organization"))));
+        mvc.perform(get(path + "?positions=true").session(session())).andExpect(status().isForbidden());
+        mvc.perform(post(path + "/positions").session(session()).with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(get(path + "/organization.pdf").session(session())).andExpect(status().isOk());
+
+        String permitted = "/events/" + other.getId() + "/directory";
+        other.updatePermissions("COMMITTEE,COMMITTEE.ADMINISTER");
+        mvc.perform(get(permitted).session(session())).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Edit Organization")));
+        mvc.perform(get(permitted + "?positions=true").session(session())).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("<h2>Edit Organization</h2>")));
+        var save = post(permitted + "/positions").session(session()).with(csrf());
+        for (var p : ChartPosition.values()) save.param(p.name(), "");
+        mvc.perform(save).andExpect(redirectedUrl(permitted));
+    }
+
     @Test void chartRolesAndLandscapePdfUseTheSameEventData() throws Exception {
         var owner = session();
         owner.setAttribute(PhoneAccess.SESSION, "8135160335");
@@ -268,10 +293,10 @@ class PhoneLoginIntegrationTest {
         assertThat(access.canManage(session(), event.getId())).isFalse();
         var html = mvc.perform(get(path).session(session())).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
-        assertThat(html).contains("José Rivera (Central)", "Alex (Central)", "Accounts Auditor", "organization.pdf")
-                .contains("<strong>Overseer:</strong> Alex (Central)", "<strong>Assistant:</strong> José Rivera (Central)")
+        assertThat(html).contains("José Rivera", "Alex", "Accounts Auditor", "organization.pdf")
+                .contains("<strong>Overseer:</strong> Alex", "<strong>Assistant:</strong> José Rivera")
                 .containsSubsequence("Committee Assistants", "Department Overseers and Assistants", "Attendants", "Additional responsibilities")
-                .doesNotContain("2105550150", "Edit positions", "Safety Coordinator’s Assistant");
+                .doesNotContain("(Central)", "2105550150", "Edit Organization", "Safety Coordinator’s Assistant");
         var pdf = mvc.perform(get(path + "/organization.pdf").session(session()))
                 .andExpect(status().isOk()).andExpect(content().contentType("application/pdf"))
                 .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString("attachment")))
@@ -280,17 +305,17 @@ class PhoneLoginIntegrationTest {
         assertThat(reader.getNumberOfPages()).isOne();
         assertThat(reader.getPageSizeWithRotation(1).getWidth()).isGreaterThan(reader.getPageSizeWithRotation(1).getHeight());
         String text = new com.lowagie.text.pdf.parser.PdfTextExtractor(reader).getTextFromPage(1);
-        assertThat(text).contains("José Rivera", "Alex", "ATTENDANTS", "ACCOUNTS AUDITOR").doesNotContain("2105550150");
+        assertThat(text).contains("José Rivera", "Alex", "ATTENDANTS", "ACCOUNTS AUDITOR").doesNotContain("(Central)", "2105550150");
         reader.close();
         var files = backups.capture(event.getId()).files();
         backups.restore(event.getId(), files);
         assertThat(service.snapshot(event.getId()).volunteers()).anyMatch(v -> v.getChartPositions().contains(ChartPosition.COORDINATOR));
         var restored = service.snapshot(event.getId()).departments().getFirst();
-        mvc.perform(get(path).session(owner)).andExpect(content().string(org.hamcrest.Matchers.containsString("<strong>Overseer:</strong> Alex (Central)")));
+        mvc.perform(get(path).session(owner)).andExpect(content().string(org.hamcrest.Matchers.containsString("<strong>Overseer:</strong> Alex")));
         var reset = post(path + "/positions").session(owner).with(csrf()).param("department_" + restored.getId(), "1");
         for (var p : ChartPosition.values()) reset.param(p.name(), "");
         mvc.perform(reset).andExpect(status().is3xxRedirection());
-        mvc.perform(get(path).session(owner)).andExpect(content().string(org.hamcrest.Matchers.containsString("<strong>Overseer:</strong> José Rivera (Central)")));
+        mvc.perform(get(path).session(owner)).andExpect(content().string(org.hamcrest.Matchers.containsString("<strong>Overseer:</strong> José Rivera")));
         var people = service.snapshot(event.getId()).volunteers();
         mvc.perform(reset.param("CHAIRMAN", people.getFirst().getId().toString(), people.getLast().getId().toString()))
                 .andExpect(status().isBadRequest());
@@ -302,12 +327,16 @@ class PhoneLoginIntegrationTest {
         for (String name : List.of("Cleaning", "Technical Crew", "Lost & Found", "Parking", "Baptism",
                 "First Aid", "Information Services", "Rooming Desk", "Audio-Video Department", "Accounts", "Custom"))
             service.saveDepartment(event.getId(), null, Map.of("name", name));
-        var cells = organization.chart(event).sections().get(2).cells();
+        var sections = organization.chart(event).sections();
+        var cells = sections.get(2).cells();
+        assertThat(cells.get(7).rowSpan()).isEqualTo(2);
+        assertThat(sections.get(3).columns()).isOne();
+        assertThat(sections.get(3).cells()).hasSize(4);
         assertThat(cells).extracting(OrganizationService.Cell::heading).containsExactly(
                 "Accounts", "Audio-Video Department", "Information Services",
                 "Attendants", "Baptism", "Lost & Found",
                 "First Aid", "Technical Crew", "Rooming Desk",
-                "Parking", "", "Cleaning", "Custom");
+                "Parking", "Cleaning", "Custom");
     }
 
     @Test void assemblyChartPaginatesAndRequiresBothReadPermissions() throws Exception {
@@ -323,6 +352,10 @@ class PhoneLoginIntegrationTest {
         assertThat(extractor.getTextFromPage(1)).contains("TEAM 101", "FL-58A").doesNotContain("COMMITTEE");
         assertThat(extractor.getTextFromPage(reader.getNumberOfPages())).contains("TEAM 175");
         reader.close();
+        var program = mvc.perform(get(path + "/organization.pdf").param("format", "program").session(session()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        assertThat(new String(program, java.nio.charset.StandardCharsets.ISO_8859_1)).contains("/Subtype/Image");
+        assertThat(new String(pdf, java.nio.charset.StandardCharsets.ISO_8859_1)).doesNotContain("/Subtype/Image");
         for (String right : List.of("VIEW_PEOPLE", "VIEW_DEPARTMENTS")) {
             assembly.updatePermissions("VOLUNTEER." + right);
             mvc.perform(get(path).session(session())).andExpect(status().isForbidden());
@@ -347,8 +380,8 @@ class PhoneLoginIntegrationTest {
         session.setAttribute("activeEvent", other.getId());
         String html = mvc.perform(get(base() + "/directory").session(session)).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        assertThat(html).contains("Alex", "Central", "Attendants", "Overseer", ">Organization<", "Download PDF")
-                .doesNotContain("Other Participant", "Legacy Owner", "2105550100");
+        assertThat(html).contains("Alex", "Attendants", "Overseer", ">Organization<", "Download PDF")
+                .doesNotContain("Central", "Other Participant", "Legacy Owner", "2105550100");
         assertThat(session.getAttribute("activeEvent")).isEqualTo(event.getId());
     }
     @Test void greetingUsesOnlyFirstNameBesideLogout() throws Exception {
