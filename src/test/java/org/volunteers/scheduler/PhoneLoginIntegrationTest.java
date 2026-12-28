@@ -344,6 +344,10 @@ class PhoneLoginIntegrationTest {
                 "assembly", "with Circuit Overseer", "circuit", "FL-58A"));
         for (int i = 1; i <= 75; i++) service.saveDepartment(assembly.getId(), null, Map.of("name", "Team " + (100 + i)));
         String path = "/events/" + assembly.getId() + "/directory";
+        String directory = mvc.perform(get(path).session(session())).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(directory).contains("data-app-dialog=\"pdf-format\"", "Choose a PDF format",
+                "organization.pdf?format=original", "organization.pdf?format=program");
         var pdf = mvc.perform(get(path + "/organization.pdf").session(session())).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsByteArray();
         var reader = new com.lowagie.text.pdf.PdfReader(pdf);
@@ -381,7 +385,8 @@ class PhoneLoginIntegrationTest {
         String html = mvc.perform(get(base() + "/directory").session(session)).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         assertThat(html).contains("Alex", "Attendants", "Overseer", ">Organization<", "Download PDF")
-                .doesNotContain("Central", "Other Participant", "Legacy Owner", "2105550100");
+                .contains("organization.pdf\">Download PDF</a>")
+                .doesNotContain("<h1>Directory</h1>", "pdf-format", "Central", "Other Participant", "Legacy Owner", "2105550100");
         assertThat(session.getAttribute("activeEvent")).isEqualTo(event.getId());
     }
     @Test void greetingUsesOnlyFirstNameBesideLogout() throws Exception {

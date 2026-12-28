@@ -1,5 +1,15 @@
 .directory-tabs, .permission-heading { display:flex; align-items:center; gap:1rem; flex-wrap:wrap }
-.directory-tabs { margin-bottom:1rem; border-bottom:1px solid var(--border) }
+.directory-tabs { border-bottom:1px solid var(--border) }
+.page-heading > .directory-actions { flex-wrap:nowrap; align-items:stretch }
+@media (max-width: 600px) {
+  .page-heading > .directory-actions > .button {
+    min-width:0;
+    padding-inline:.4rem;
+    font-size:clamp(.8rem, 3.6vw, .95rem);
+    white-space:normal;
+    text-align:center;
+  }
+}
 .directory-tabs a { padding:.75rem .5rem; text-decoration:none; color:var(--muted); font-weight:600; border-bottom:3px solid transparent }
 .directory-tabs a[aria-current] { color:var(--green); border-color:currentColor }
 .permission-heading { justify-content:space-between }
