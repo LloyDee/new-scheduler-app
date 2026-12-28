@@ -14,6 +14,8 @@
 .directory-tabs a[aria-current] { color:var(--green); border-color:currentColor }
 .permission-heading { justify-content:space-between }
 .permission-heading h2 { margin:0 }
+.permission-help { display:flex; align-items:center; gap:.25rem; max-width:100% }
+.permission-help [role="tooltip"] { left:0; right:auto; width:min(26rem, 100%, 75vw); box-sizing:border-box }
 .permission-panel { min-width:0; max-width:100%; display:block }
 .permission-panel p { margin:.6rem 0; line-height:1.45 }
 .permission-scroll { overflow:auto; max-height:65vh; margin-top:1rem; border:1px solid var(--border); border-radius:12px }

@@ -100,14 +100,19 @@
       <form th:if="${matrix != null}" method="post" th:action="@{${base + '/directory/permission'}}" class="card permission-panel">
         <input type="hidden" name="revision" th:value="${event.permissionRevision}">
         <div class="permission-heading">
-          <h2>Role permissions</h2>
+          <div class="transfer-help permission-help">
+            <h2>Role permissions</h2>
+            <button type="button" aria-label="Role permissions information" aria-describedby="permission-help-text">&#9432;</button>
+            <div id="permission-help-text" role="tooltip">
+              <p th:if="${canEditPermissions}">Checked boxes grant access. The App Owner always has full access.</p>
+              <p th:if="${isAppOwner}">You can override event permissions for every other role. Creating events grants administration of the new event. Global management and broadcasts remain owner-only.</p>
+              <p>Transfers require access in both events. Department permissions for overseers and assistants apply where they lead.</p>
+            </div>
+          </div>
           <span class="badge" th:unless="${canEditPermissions}">Read only</span>
           <button th:if="${canEditPermissions}" type="submit">Save changes</button>
         </div>
-        <p class="muted" th:if="${canEditPermissions}">Checked boxes grant access. The App Owner always has full access.</p>
-        <p class="muted" th:if="${isAppOwner}">You can override event permissions for every other role. Creating events grants administration of the new event. Global management and broadcasts remain owner-only.</p>
         <p class="muted" th:unless="${canEditPermissions}">You have read-only access to this permission matrix.</p>
-        <p class="muted">Transfers require access in both events. Department permissions for overseers and assistants apply where they lead.</p>
         <div class="permission-scroll" tabindex="0" role="region" aria-label="Role permissions">
           <table>
             <thead><tr><th scope="col">Permission</th><th scope="col" th:each="role : ${columns}" th:text="${role.label}"></th></tr></thead>
